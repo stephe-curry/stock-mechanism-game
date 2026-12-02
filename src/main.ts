@@ -2,14 +2,8 @@ import './style.css';
 import { SoundEngine } from './audio/SoundEngine';
 import { CombatSim } from './core/CombatSim';
 import { MarketEngine } from './core/MarketEngine';
-import { OnboardingFlags } from './core/types';
 import { PaperStage } from './render25d/PaperStage';
 import { GameOverlay } from './ui/GameOverlay';
-
-export const onboardingState: OnboardingFlags = {
-  tutorialEnabled: false,
-  completedSteps: []
-};
 
 const stageContainer = document.getElementById('stage-container')!;
 const floatLayer = document.getElementById('float-layer')!;
@@ -44,18 +38,27 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   keys.add(k);
   if (sim.phase === 'RAID_COMBAT') {
-    if (k === 'j' || k === 'k' || k === 'w' || k === 'a' || k === 's' || k === 'd' || k.startsWith('arrow')) {
+    if (k === 'w' || k === 'a' || k === 's' || k === 'd' || k.startsWith('arrow')) {
       useMouseAim = false;
+      sim.markTutorialKeyUsed('move');
+    }
+    if (k === 'j') {
+      useMouseAim = false;
+      sim.markTutorialKeyUsed('attack');
     }
     if (k === ' ') {
       e.preventDefault();
       if (!e.repeat) {
         const { mx, mz } = getMoveAxes();
         sim.triggerDash(mx, mz);
+        sim.markTutorialKeyUsed('dash');
       }
     } else if (k === 'k') {
       e.preventDefault();
-      if (!e.repeat) sim.performAutoRightSkill();
+      if (!e.repeat) {
+        sim.performAutoRightSkill();
+        sim.markTutorialKeyUsed('skill');
+      }
     } else if (k === 'e') {
       if (!e.repeat) sim.swapWeapon();
     }
@@ -76,10 +79,14 @@ stageContainer.addEventListener('mousedown', (e) => {
   sfx.unlock();
   if (sim.phase !== 'RAID_COMBAT') return;
   useMouseAim = true;
-  if (e.button === 0) isLeftMouseDown = true;
+  if (e.button === 0) {
+    isLeftMouseDown = true;
+    sim.markTutorialKeyUsed('attack');
+  }
   if (e.button === 2) {
     const g = stage.screenToGround(e.clientX, e.clientY);
     sim.performRightSkill(g.x, g.z);
+    sim.markTutorialKeyUsed('skill');
   }
 });
 

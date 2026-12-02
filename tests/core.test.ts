@@ -1,493 +1,521 @@
 import { describe, expect, it } from 'vitest';
+import { ACHIEVEMENT_CATALOG } from '../src/core/AchievementEngine';
 import { RAID_BOON_POOL, rollThreeRaidBoons } from '../src/core/BoonPool';
-import { CombatSim, getRaidBountyByTier, SHORT_HUNTER_NAME } from '../src/core/CombatSim';
+import { EVIDENCE_CATALOG, TACTICAL_SCROLLS } from '../src/core/CausalEvents';
+import { CombatSim } from '../src/core/CombatSim';
 import {
+  ACT_QUOTAS,
   formatCnCoins,
   formatDualPnL,
-  getCompanyVenueName,
   MarketEngine,
   MIN_ORDER_MARGIN,
-  STOCK_CATALOG,
-  VICTORY_EQUITY_TARGET
+  STARTING_RESCUE_CASH,
+  STOCK_CATALOG
 } from '../src/core/MarketEngine';
+import { PROLOGUE_BEATS } from '../src/core/NarrativeDirector';
 import { deserializeGameState, peekSaveSummary, serializeGameState } from '../src/core/SaveSystem';
-import { computeWeaponStats, getPositionPnL } from '../src/core/WeaponCalculator';
+import { computeWeaponStats, WEAPON_CATALOG } from '../src/core/WeaponCalculator';
 
-describe('《做空魔王城》100万→10亿大资金双爽规模与 8 条核心规则验证', () => {
-  it('1. 100 万起步、纯中文万/亿双爽格式化，资产晋升自动新股上市至 8 → 14 → 22 只', () => {
+describe('《做空魔王城》2.0 全维度重构与历史缺陷回归测试套件', () => {
+  it('1. 序章杀猪盘爆仓演出、15万天台救命金起步与五幕催债死线晋级/违约清算', () => {
     const m = new MarketEngine();
-    expect(STOCK_CATALOG.length).toBe(22);
-    for (const item of STOCK_CATALOG) {
-      expect(getCompanyVenueName(item.sector, item.isFinalCompany).length).toBeGreaterThanOrEqual(4);
-    }
-    expect(m.cash).toBe(1_000_000);
-    expect(VICTORY_EQUITY_TARGET).toBe(1_000_000_000);
-    expect(formatCnCoins(1_000_000)).toBe('100 万金币');
-    expect(formatCnCoins(40_000_000)).toBe('4,000 万金币');
-    expect(formatCnCoins(1_000_000_000)).toBe('10 亿金币');
-    expect(formatDualPnL(12_850_000)).toBe('+12,850,000 金币（+1,285 万）');
-    expect(formatDualPnL(-250_000_000)).toBe('-250,000,000 金币（-2.5 亿）');
+    const sim = new CombatSim(m);
 
-    expect(m.getUnlockedStocks().length).toBe(4);
-    expect(m.rankTier).toBe(1);
-    expect(m.getLoanLimit()).toBe(3_000_000);
+    expect(STOCK_CATALOG.length).toBe(10);
+    expect(ACT_QUOTAS.length).toBe(5);
+    expect(m.cash).toBe(STARTING_RESCUE_CASH);
+    expect(formatCnCoins(150_000)).toBe('15 万金币');
+    expect(formatDualPnL(3_250_000)).toBe('+3,250,000 金币（+325 万）');
 
-    // 未上市股票或低于最小本金门槛禁止下单
-    expect(m.openPosition('crow', 'LONG', 100_000, 2).ok).toBe(false);
-    expect(m.openPosition('elix', 'LONG', MIN_ORDER_MARGIN - 1, 2).ok).toBe(false);
+    // 可玩序章 3 步推进
+    sim.beginPrologueOrSkip(false);
+    expect(sim.phase).toBe('PROLOGUE');
+    expect(sim.narrative.prologueStep).toBe(1);
+    sim.advancePrologue();
+    expect(sim.narrative.prologueStep).toBe(2);
+    expect(sim.achievements.isUnlocked('prologue_scammed')).toBe(true);
+    sim.advancePrologue();
+    expect(sim.narrative.prologueStep).toBe(3);
+    sim.advancePrologue();
+    expect(sim.phase).toBe('TRADING_HALL');
+    expect(sim.narrative.prologueCompleted).toBe(true);
 
-    // 晋升段位 2（600 万金币）-> 解锁至 8 只
-    m.cash = 6_500_000;
-    const n2 = m.checkRankPromotion();
+    // 主动缴清第 1 幕 50 万死线 -> 晋升第 2 幕并解锁铁砧重工与圣光实业（共 6 只）
+    m.cash = 650_000;
+    const payRes = sim.payActQuotaPlayer();
+    expect(payRes.ok).toBe(true);
     expect(m.rankTier).toBe(2);
-    expect(m.getUnlockedStocks().length).toBe(8);
-    expect(m.getLoanLimit()).toBe(18_000_000);
-    expect(n2.some((n) => n.type === 'RANK_UP')).toBe(true);
+    expect(m.getUnlockedStocks().length).toBe(6);
 
-    // 晋升段位 3（4,000 万金币）-> 解锁至 14 只
-    m.cash = 42_000_000;
-    m.checkRankPromotion();
-    expect(m.rankTier).toBe(3);
-    expect(m.getUnlockedStocks().length).toBe(14);
-    expect(m.getLoanLimit()).toBe(120_000_000);
-
-    // 晋升段位 4（2.5 亿金币）-> 全部 22 只解锁含魔王城控股
-    m.cash = 260_000_000;
-    m.checkRankPromotion();
-    expect(m.rankTier).toBe(4);
-    expect(m.getUnlockedStocks().length).toBe(22);
-    expect(m.stocks.boss.unlocked).toBe(true);
-    expect(m.getLoanLimit()).toBe(500_000_000);
+    // 第 2 幕第 7 天死线现金不足时违约进入 GAME_OVER
+    m.day = 7;
+    m.cash = 50_000;
+    sim.startNextDay();
+    expect(sim.phase).toBe('GAME_OVER');
   });
 
-  it('2. 全市场统一随买随卖、50 倍杠杆最大可用精准留手续费、同向加仓精确调和合仓', () => {
+  it('2. 破板泡沫超载（冲破 ±10% 至 ±65%）与泡沫破裂回吐机制', () => {
     const m = new MarketEngine();
     m.cash = 1_000_000;
-    const maxSafe = m.getMaxSafeMargin(50);
-    const openRes = m.openPosition('elix', 'LONG', maxSafe, 50);
-    expect(openRes.ok).toBe(true);
-    expect(m.cash).toBeGreaterThanOrEqual(0);
-
-    // 50倍杠杆打到 +10% 涨停，毛利直接翻 5 倍本金！
-    m.stocks.elix.prevClose = 40;
-    m.positions[0].entryPrice = 40;
-    m.stocks.elix.price = 44;
-    expect(getPositionPnL(m.positions[0], 44)).toBeCloseTo(maxSafe * 5, 0);
-
-    // 当天随时可直接平仓（无隔日锁仓）
-    const posId = m.positions[0].id;
-    const closeRes = m.closePosition(posId);
-    expect(closeRes.ok).toBe(true);
-    expect(m.positions.length).toBe(0);
-
-    // 同向加仓自动合并且保留精确调和均价
-    m.cash = 2_000_000;
-    m.stocks.anvl.prevClose = 50;
-    m.stocks.anvl.price = 50;
-    expect(m.openPosition('anvl', 'LONG', 200_000, 5).ok).toBe(true);
-    m.stocks.anvl.price = 52;
-    expect(m.openPosition('anvl', 'LONG', 200_000, 5).ok).toBe(true);
-    expect(m.positions.length).toBe(1);
-    const expectedAvg = 2_000_000 / (1_000_000 / 50 + 1_000_000 / 52);
-    expect(m.positions[0].entryPrice).toBeCloseTo(expectedAvg, 1);
-  });
-
-  it('3. 统一 ±10% 涨跌停：涨停挡新买涨但允许平仓与反手买跌；跌停对称', () => {
-    const m = new MarketEngine();
-    m.cash = 2_000_000;
     m.stocks.elix.prevClose = 40;
     m.stocks.elix.price = 40;
 
-    // 先开一笔买涨
-    expect(m.openPosition('elix', 'LONG', 200_000, 5).ok).toBe(true);
-
-    // 打到 +10% 涨停（44.00）
-    m.tick({ elix: 0.2 }, true);
+    // 未破板前封死在 +10% (44.00)
+    m.tick({ elix: 0.25 }, true);
     expect(m.stocks.elix.price).toBeCloseTo(44.0, 2);
     expect(m.isLimitUp('elix')).toBe(true);
+    expect(m.openPosition('elix', 'LONG', 50_000, 5).ok).toBe(false);
 
-    // 涨停不能再新开买涨
-    expect(m.openPosition('elix', 'LONG', 100_000, 2).ok).toBe(false);
-    // 但随时允许反手买跌和平仓止盈！
-    expect(m.openPosition('elix', 'SHORT', 100_000, 2).ok).toBe(true);
-    expect(m.closePosition(m.positions[0].id).ok).toBe(true);
+    // 撕开多头泡沫封板 -> 可直冲 +30% 以上！
+    expect(m.unsealBubble('elix', 'UP')).toBe(true);
+    m.tick({ elix: 0.2 }, true);
+    expect(m.stocks.elix.price).toBeGreaterThan(50);
+    expect(m.isInBubbleOverdrive('elix')).toBe(true);
 
-    // 再测跌停（36.00）
-    m.tick({ elix: -0.3 }, true);
-    expect(m.stocks.elix.price).toBeCloseTo(36.0, 2);
-    expect(m.isLimitDown('elix')).toBe(true);
-    expect(m.openPosition('elix', 'SHORT', 100_000, 2).ok).toBe(false);
-    expect(m.openPosition('elix', 'LONG', 100_000, 2).ok).toBe(true);
-    // 原来的买跌单在跌停时也允许立刻平仓落袋！
-    const shortPos = m.positions.find((p) => p.dir === 'SHORT')!;
-    expect(m.closePosition(shortPos.id).ok).toBe(true);
+    // 强制触发泡沫破裂闪崩 -> 大幅回吐
+    const preBurst = m.stocks.elix.price;
+    const burstNotices = m.forceBubbleBurst('elix');
+    expect(burstNotices.some((n) => n.type === 'BUBBLE_BURST')).toBe(true);
+    expect(m.stocks.elix.price).toBeLessThan(preBurst * 0.85);
   });
 
-  it('4. 1倍杠杆永不爆仓；50倍杠杆反向 1.6% 即触发 80% 暂停抢救（支持现金/救命贷/认栽平仓）', () => {
+  it('3. *ST老王铁铺：突破 10 金币摘帽赠送《草根传家打刀》 vs 跌破 1 金币退市赔付《散户的眼泪》', () => {
+    // 分支 A：摘帽神话
+    const m1 = new MarketEngine();
+    const sim1 = new CombatSim(m1);
+    m1.stocks.rust.prevClose = 8.5;
+    m1.stocks.rust.price = 8.5;
+    m1.unsealBubble('rust', 'UP');
+    sim1.applyMarketNotices(m1.tick({ rust: 0.25 }, true));
+    expect(m1.stocks.rust.stGraduated).toBe(true);
+    expect(m1.stocks.rust.name).toBe('老王精工');
+    const katana = sim1.weapons.find((w) => w.kind === 'KATANA')!;
+    expect(katana.unlocked).toBe(true);
+    expect(sim1.achievements.isUnlocked('st_miracle')).toBe(true);
+
+    // 分支 B：面值退市赔付遗物
+    const m2 = new MarketEngine();
+    m2.stocks.rust.prevClose = 1.2;
+    m2.stocks.rust.price = 1.2;
+    m2.unsealBubble('rust', 'DOWN');
+    const notices = m2.tick({ rust: -0.25 }, true);
+    expect(notices.some((n) => n.type === 'ST_DELISTED')).toBe(true);
+    expect(m2.stocks.rust.stDelisted).toBe(true);
+    expect(m2.hasRetailTearsRelic).toBe(true);
+  });
+
+  it('4. 产业链多空双杀：同时做空精灵药业+做多红龙矿业，真刀斩杀炎魔触发“药崩矿涨”双头暴赚并掉铁证①', () => {
     const m = new MarketEngine();
     const sim = new CombatSim(m);
-    sim.phase = 'TRADING_HALL';
-    m.cash = 1_000_000;
-    m.stocks.gobx.prevClose = 100;
-    m.stocks.gobx.price = 100;
-
-    // 1倍杠杆跌停 -10% 绝不爆仓
-    expect(m.openPosition('gobx', 'LONG', 200_000, 1).ok).toBe(true);
-    expect(m.getLiquidationPrice(m.positions[0])).toBeNull();
-
-    // 50倍杠杆买涨：反向跌约 1.6%~2% 即达 80% 亏损红线
-    expect(m.openPosition('elix', 'LONG', 300_000, 50).ok).toBe(true);
+    sim.beginPrologueOrSkip(true);
+    m.cash = 400_000;
     m.stocks.elix.prevClose = 40;
     m.stocks.elix.price = 40;
-    m.positions[1].entryPrice = 40;
+    m.stocks.mine.prevClose = 30;
+    m.stocks.mine.price = 30;
 
-    const notices = m.tick({ elix: -0.02 }, true);
-    sim.applyMarketNotices(notices);
-    expect(sim.phase).toBe('MARGIN_CALL');
-    expect(m.pendingMarginCalls.length).toBe(1);
+    expect(sim.openPlayerPosition('elix', 'SHORT', 100_000, 10).ok).toBe(true);
+    expect(sim.openPlayerPosition('mine', 'LONG', 100_000, 10).ok).toBe(true);
 
-    const hpBefore = sim.hero.hp;
-    const mc = m.pendingMarginCalls[0];
-    // 借救命贷补仓保命
-    const borrowRescue = sim.resolveMarginCall(mc.posId, 'BORROW');
-    expect(borrowRescue.ok).toBe(true);
-    expect(m.loanDebt).toBe(mc.suggestedTopUp);
-    expect(sim.achievements.isUnlocked('loan_rescue')).toBe(true);
-    expect(sim.phase).toBe('TRADING_HALL');
-    expect(sim.hero.hp).toBe(hpBefore); // 零扣血
-
-    // 再测试认栽平仓不穿仓转债
-    m.stocks.mine.prevClose = 50;
-    m.stocks.mine.price = 50;
-    expect(m.openPosition('mine', 'LONG', 200_000, 20).ok).toBe(true);
-    const minePos = m.positions.find((p) => p.stockId === 'mine')!;
-    const debtBeforeLiq = m.loanDebt;
-    sim.applyMarketNotices(m.tick({ mine: -0.09 }, true));
-    expect(sim.phase).toBe('MARGIN_CALL');
-    const liqRes = sim.resolveMarginCall(minePos.id, 'LIQUIDATE');
-    expect(liqRes.ok).toBe(true);
-    expect(m.loanDebt).toBe(debtBeforeLiq); // 无穿仓转债
-    expect(sim.achievements.isUnlocked('let_it_burn')).toBe(true);
-  });
-
-  it('5. 极简救命贷：明确总额上限、单一固定 3% 日息、随时还款', () => {
-    const m = new MarketEngine();
-    expect(m.loanDebt).toBe(0);
-    expect(m.getLoanLimit()).toBe(3_000_000);
-
-    // 借 200 万金币
-    expect(m.borrowLoan(2_000_000).ok).toBe(true);
-    expect(m.loanDebt).toBe(2_000_000);
-    expect(m.cash).toBe(3_000_000);
-
-    // 超过总额上限会自动按剩余额度截断至 300 万上限
-    expect(m.borrowLoan(5_000_000).ok).toBe(true);
-    expect(m.loanDebt).toBe(3_000_000);
-    expect(m.borrowLoan(10_000).ok).toBe(false);
-
-    // 次日计收单一固定 3% 利息（3,000,000 * 0.03 = 90,000）
-    const dayNotices = m.startNewTradingDay();
-    expect(m.loanDebt).toBe(3_090_000);
-    expect(dayNotices.some((n) => n.type === 'LOAN_INTEREST')).toBe(true);
-
-    // 全部还清
-    m.cash = 5_000_000;
-    expect(m.repayLoan(5_000_000).ok).toBe(true);
-    expect(m.loanDebt).toBe(0);
-  });
-
-  it('6. 固定 4 把武器与单一联动规则：赚钱加伤害、封板触发狂暴翻倍、亏钱绝不倒扣', () => {
-    const m = new MarketEngine();
-    const sim = new CombatSim(m);
-    m.cash = 5_000_000;
-
-    // 初始仅解锁铁砧巨剑，金币直白解锁暗影双刀并升级
-    expect(sim.weapons.length).toBe(4);
-    expect(sim.unlockOrEquipWeapon('DAGGER').ok).toBe(true);
-    expect(sim.upgradeWeapon('DAGGER').ok).toBe(true);
-    const dagger = sim.currentWeapon;
-    expect(dagger.level).toBe(2);
-
-    const st = m.stocks.elix;
-    st.prevClose = 40;
-    st.price = 40;
-
-    // 空仓基础战力
-    const baseStats = computeWeaponStats(dagger, st, m.positions);
-    expect(baseStats.profitMult).toBe(1.0);
-    expect(baseStats.isLimitFrenzy).toBe(false);
-
-    // 开多单并跌亏 -> 绝不倒扣伤害！
-    m.openPosition('elix', 'LONG', 200_000, 5);
-    st.price = 38;
-    const lossStats = computeWeaponStats(dagger, st, m.positions);
-    expect(lossStats.finalDamage).toBe(baseStats.finalDamage);
-    expect(lossStats.profitMult).toBe(1.0);
-
-    // 反弹盈利 -> 获得赚钱伤害加成
-    st.price = 42;
-    const profitStats = computeWeaponStats(dagger, st, m.positions);
-    expect(profitStats.finalDamage).toBeGreaterThan(baseStats.finalDamage);
-    expect(profitStats.isLimitFrenzy).toBe(false);
-
-    // 冲上 +10% 涨停（44.00）且买对方向 -> 触发「封板狂暴（伤害翻倍）」！
-    st.price = 44.0;
-    const frenzyStats = computeWeaponStats(dagger, st, m.positions);
-    expect(frenzyStats.isLimitFrenzy).toBe(true);
-    expect(frenzyStats.profitMult).toBe(2.0);
-    expect(frenzyStats.finalDamage).toBe(Math.round(baseStats.finalDamage * 2));
-  });
-
-  it('7. 实时盯盘大厅自动推进走势 + 随时下本砸盘/护盘闭环 + 克拉拉对赌 + 10亿终局胜利与v4存档读档', () => {
-    const m = new MarketEngine();
-    const sim = new CombatSim(m);
-    sim.phase = 'TRADING_HALL';
-    sim.setMarketSpeed(2);
-
-    // 实时大厅 2倍速推进走势图
-    const tickBefore = m.dayTick;
-    sim.update(0.8, { moveX: 0, moveZ: 0, aimWorldX: 0, aimWorldZ: 0, firing: false });
-    expect(m.dayTick).toBeGreaterThan(tickBefore);
-
-    // 暂停时不推进走势
-    const tickPaused = m.dayTick;
-    sim.setMarketSpeed(0);
-    sim.update(2.0, { moveX: 0, moveZ: 0, aimWorldX: 0, aimWorldZ: 0, firing: false });
-    expect(m.dayTick).toBe(tickPaused);
-
-    // 接取克拉拉对赌并开启砸盘下本
-    expect(sim.acceptClaraQuest('elix').ok).toBe(true);
-    expect(sim.activePaparazzi?.status).toBe('PENDING');
-
-    m.stocks.elix.prevClose = 40;
-    m.stocks.elix.price = 40;
-    const raidStart = sim.startRaid('elix', 'DUMP');
-    expect(raidStart.ok).toBe(true);
+    expect(sim.startRaid('elix', 'DUMP').ok).toBe(true);
     expect(sim.phase).toBe('RAID_COMBAT');
-    expect(sim.raidsLeftToday).toBe(1);
-    expect(sim.props.length).toBe(2);
 
-    // 清空第 1 波敌人进入三选一强化卡
-    for (const e of sim.enemies) e.hp = 0;
+    // 清掉第 1 波 -> 选邪道卡 -> 进入午休安全屋 -> 推门打第 2 波 Boss
+    sim.enemies = [];
     sim.update(0.05, { moveX: 0, moveZ: 0, aimWorldX: 0, aimWorldZ: 0, firing: false });
     expect(sim.phase).toBe('RAID_BOON');
 
-    // 三选一强化卡池有 12 张简洁卡
-    expect(RAID_BOON_POOL.length).toBe(12);
-    const rolled = rollThreeRaidBoons();
-    expect(rolled.length).toBe(3);
-    sim.pickRaidBoon(rolled[0].id);
+    sim.pickRaidBoon('b_bubble_blower');
+    expect(sim.phase).toBe('RAID_NOON_HUB');
+
+    sim.pendingAmbushRival = null;
+    sim.proceedFromNoonHub();
     expect(sim.phase).toBe('RAID_COMBAT');
     expect(sim.raidWave).toBe(2);
 
-    // 击败第 2 波公司老板进入战后拉涨/砸跌二选一，选砸盘后进入战果收割卡（可一键平仓落袋回大厅）
-    const priceBeforeChoice = m.stocks.elix.price;
-    for (const e of sim.enemies) e.hp = 0;
+    // 击败炎魔 -> 进入残血谈判 -> 选择真刀斩杀曝光黑料
+    sim.enemies = [];
     sim.update(0.05, { moveX: 0, moveZ: 0, aimWorldX: 0, aimWorldZ: 0, firing: false });
     expect(sim.phase).toBe('RAID_CHOICE');
-    sim.resolveRaidBossChoice('DUMP');
+
+    sim.resolveRaidBossChoice('SLAY_EXPOSURE');
     expect(sim.phase).toBe('RAID_HARVEST');
-    expect(sim.lastRaidHarvest).not.toBeNull();
-    expect(sim.lastRaidHarvest?.bounty).toBe(getRaidBountyByTier(1));
-    expect(sim.lastRaidHarvest?.entryIntent).toBe('DUMP');
-    expect(m.stocks.elix.price).toBeLessThan(priceBeforeChoice);
-    sim.finishRaidHarvest();
-    expect(sim.phase).toBe('TRADING_HALL');
-
-    // 10亿终局条件校验 + v4 存档读档完整往返
-    m.cash = VICTORY_EQUITY_TARGET + 10_000_000;
-    m.checkRankPromotion();
-    expect(sim.getVictoryStatus().readyForFinalBoss).toBe(true);
-
-    const raw = serializeGameState(sim);
-    const peek = peekSaveSummary(raw);
-    expect(peek?.rankTier).toBe(4);
-
-    const sim2 = new CombatSim(new MarketEngine());
-    expect(deserializeGameState(raw, sim2)).toBe(true);
-    expect(sim2.market.rankTier).toBe(4);
-    expect(sim2.market.getUnlockedStocks().length).toBe(22);
-
-    // 挑战终局大老板「魔王城董事长」并击败通关
-    expect(sim2.startRaid('boss', 'DUMP').ok).toBe(true);
-    for (const e of sim2.enemies) e.hp = 0;
-    sim2.update(0.05, { moveX: 0, moveZ: 0, aimWorldX: 0, aimWorldZ: 0, firing: false });
-    sim2.pickRaidBoon('b_crit_edge');
-    for (const e of sim2.enemies) e.hp = 0;
-    sim2.update(0.05, { moveX: 0, moveZ: 0, aimWorldX: 0, aimWorldZ: 0, firing: false });
-    expect(sim2.phase).toBe('VICTORY');
-    expect(sim2.chairmanDefeated).toBe(true);
+    expect(sim.narrative.evidences.has('ev_balrog')).toBe(true);
+    // 药水暴跌破板 < 32，矿业暴涨破板 > 36！
+    expect(m.stocks.elix.price).toBeLessThan(33);
+    expect(m.stocks.mine.price).toBeGreaterThan(36);
   });
 
-  it('8. 元气骑士同款自动锁敌按键攻击 + 血量归零进入行动失利结算卡（不突兀闪退）', () => {
+  it('5. 真假内幕传呼机验真、商战控盘卷轴与高警戒度龙虎榜宿敌拦路截杀', () => {
     const m = new MarketEngine();
     const sim = new CombatSim(m);
-    sim.phase = 'TRADING_HALL';
+    sim.beginPrologueOrSkip(true);
+    m.cash = 1_000_000;
+
+    // 伪造一条杀猪盘假内幕并由克拉拉验真识破
+    m.dailyTip = {
+      day: 1,
+      stockId: 'elix',
+      claimedDir: 'UP',
+      actualDir: 'DOWN',
+      isTrap: true,
+      verified: false,
+      headline: '测试假消息',
+      trapRevealText: '识破杀猪盘！',
+      triggered: false
+    };
+    sim.openNpcTalk('CLARA');
+    expect(sim.phase).toBe('NPC_DIALOGUE');
+    const vRes = sim.handleDialogueAction('CLARA_VERIFY_TIP');
+    expect(vRes.ok).toBe(true);
+    expect(m.dailyTip.verified).toBe(true);
+    expect(sim.achievements.isUnlocked('trap_reverser')).toBe(true);
+    sim.handleDialogueAction('CLOSE_DIALOGUE');
+
+    // 向刺客「影」购买浑水做空黑料并拍出破板
+    expect(sim.buyTacticalScroll('sc_muddy_short').ok).toBe(true);
+    expect(sim.usePlayerScroll('sc_muddy_short', 'elix').ok).toBe(true);
+    expect(m.stocks.elix.bubbleUnsealedDown).toBe(true);
+
+    // 拉满财阀警戒度 -> 午休安全屋必遇龙虎榜宿敌破门截杀（Wave 3）
+    m.cartelHeat = 85;
     expect(sim.startRaid('elix', 'DUMP').ok).toBe(true);
-    expect(sim.phase).toBe('RAID_COMBAT');
+    sim.enterNoonHub();
+    expect(sim.pendingAmbushRival).not.toBeNull();
+    sim.proceedFromNoonHub();
+    expect(sim.raidWave).toBe(3);
+    expect(sim.raidStageTheme).toBe('ARENA');
+    expect(sim.enemies[0].kind).toBe('BOSS_RIVAL');
 
-    // 将目标敌人放到主角右侧近处，验证纯键盘模式（不靠鼠标）自动锁敌命中
-    const target = sim.enemies[0];
-    target.x = sim.hero.x + 1.5;
-    target.z = sim.hero.z;
-    const hpBefore = target.hp;
-
-    sim.update(0.05, {
-      moveX: 0,
-      moveZ: 0,
-      aimWorldX: -9, // 故意把鼠标放在反方向，验证纯键盘自动锁敌覆盖
-      aimWorldZ: -5,
-      firing: true,
-      useMouseAim: false
-    });
-    expect(target.hp).toBeLessThan(hpBefore);
-
-    // 按 K 键自动锁敌释放技能
-    sim.performAutoRightSkill();
-    expect(sim.hero.skillCd).toBeGreaterThan(0);
-
-    // 血量归零后进入 RAID_DEFEAT 结算卡片，而不是突兀直接跳回大厅
-    sim.hero.shield = 0;
-    sim.hero.invulnTimer = 0;
-    sim.damageHero(999);
-    expect(sim.phase).toBe('RAID_DEFEAT');
-    expect(sim.lastRaidDefeat).not.toBeNull();
-    expect(sim.lastRaidDefeat?.stockId).toBe('elix');
-
-    // 点击确认返回大厅后满血满盾恢复并回到 TRADING_HALL
-    sim.confirmRaidDefeatReturn();
-    expect(sim.phase).toBe('TRADING_HALL');
-    expect(sim.hero.hp).toBe(sim.hero.maxHp);
-    expect(sim.hero.shield).toBe(sim.hero.maxShield);
-    expect(sim.lastRaidDefeat).toBeNull();
-  });
-
-  it('9. 读档重建唯一持仓 ID 防错平 + 缺失字段存档原子拦截 + peekSaveSummary 含持仓净值', () => {
-    const m1 = new MarketEngine();
-    const sim1 = new CombatSim(m1);
-    sim1.phase = 'TRADING_HALL';
-    expect(sim1.openPlayerPosition('elix', 'LONG', 200_000, 5).ok).toBe(true);
-
-    const raw = serializeGameState(sim1);
-    const summary = peekSaveSummary(raw);
-    expect(summary).not.toBeNull();
-    // 开仓只扣了 1500 手续费，总资产应接近 998,500，绝不能漏算 20 万持仓本金变成 798,500
-    expect(summary!.equity).toBeGreaterThan(990_000);
-
-    // 读档后同股开反向空单，点击第二行空单平仓绝不能错平第一行多单！
-    const sim2 = new CombatSim(new MarketEngine());
-    expect(deserializeGameState(raw, sim2)).toBe(true);
-    expect(sim2.openPlayerPosition('elix', 'SHORT', 100_000, 5).ok).toBe(true);
-    expect(sim2.market.positions.length).toBe(2);
-    expect(sim2.market.positions[0].id).not.toBe(sim2.market.positions[1].id);
-
-    const shortPosId = sim2.market.positions[1].id;
-    expect(sim2.closePlayerPosition(shortPosId).ok).toBe(true);
-    expect(sim2.market.positions.length).toBe(1);
-    expect(sim2.market.positions[0].dir).toBe('LONG');
-
-    // 缺 weapons 的损坏 v4 存档必须原子拒绝，不抛异常、不污染原状态
-    const broken = JSON.parse(raw);
-    delete broken.sim.weapons;
-    const brokenStr = JSON.stringify(broken);
-    expect(peekSaveSummary(brokenStr)).toBeNull();
-    expect(deserializeGameState(brokenStr, sim2)).toBe(false);
-    expect(sim2.weapons.length).toBe(4);
-  });
-
-  it('10. 同帧 0 血死亡与董事长清场防竞态 + 非法金额严格拦截 + 统一破产门槛', () => {
-    const m = new MarketEngine();
-    expect(m.openPosition('elix', 'LONG', 0, 5).ok).toBe(false);
-    expect(m.openPosition('elix', 'LONG', -50_000, 5).ok).toBe(false);
-    expect(m.openPosition('elix', 'LONG', Number.NaN, 5).ok).toBe(false);
-    expect(m.openPosition('elix', 'LONG', Number.POSITIVE_INFINITY, 5).ok).toBe(false);
-
-    // 统一破产判定：现金 6000 + 剩余额度 5000 = 11000 >= 10100（可凑足开仓+最低费）不破产
-    m.cash = 6_000;
-    m.loanDebt = m.getLoanLimit() - 5_000;
-    expect(m.isBankrupt()).toBe(false);
-    // 现金 10000 + 额度 0 = 10000 < 10100（付不起最低 100 手续费）应正确判破产
-    m.cash = 10_000;
-    m.loanDebt = m.getLoanLimit();
-    expect(m.isBankrupt()).toBe(true);
-
-    // 董事长同帧 0 血致死 vs 清场竞态：0 血绝不能判胜或白给 2 亿！
-    m.loanDebt = 0;
-    m.cash = VICTORY_EQUITY_TARGET + 10_000_000;
-    m.checkRankPromotion();
-    const sim = new CombatSim(m);
-    expect(sim.startRaid('boss', 'DUMP').ok).toBe(true);
-    sim.enterRaidWave(2);
-    const cashBefore = m.cash;
-    sim.hero.hp = 1;
-    sim.hero.shield = 0;
-    sim.hero.invulnTimer = 0;
-    for (const e of sim.enemies) e.hp = 0;
-    sim.hazards.push({
-      id: 99999,
-      kind: 'LAVA',
-      x: sim.hero.x,
-      z: sim.hero.z,
-      radius: 2.5,
-      ttl: 3,
-      maxTtl: 3,
-      dps: 50
-    });
+    // 击败截杀宿敌 -> 降警戒、拿证据③、自动转入第 2 波守关老板
+    sim.enemies = [];
     sim.update(0.05, { moveX: 0, moveZ: 0, aimWorldX: 0, aimWorldZ: 0, firing: false });
-    expect(sim.phase).toBe('RAID_DEFEAT');
-    expect(sim.chairmanDefeated).toBe(false);
-    expect(m.cash).toBeLessThanOrEqual(cashBefore);
+    expect(sim.achievements.isUnlocked('rival_slayer')).toBe(true);
+    expect(sim.narrative.evidences.has('ev_cartel_ledger')).toBe(true);
+    expect(sim.raidWave).toBe(2);
   });
 
-  it('11. 护盘第 2 波专属「空头猎手头目」+ 实时血量/挨重击联动股价 + 财务对账单', () => {
+  it('6. 武器三阶形态质变（泡沫觉醒弹幕、浮亏红温连击撬板救仓、融券逆向铭刻）与大盘熔断子弹时间', () => {
     const m = new MarketEngine();
     const sim = new CombatSim(m);
+    sim.beginPrologueOrSkip(true);
+    m.cash = 1_000_000;
+    expect(RAID_BOON_POOL.length).toBe(16);
+    expect(rollThreeRaidBoons().length).toBe(3);
+
+    // 浮亏超过 -35% 触发 REDLINE_BERSERK
     m.stocks.elix.prevClose = 40;
     m.stocks.elix.price = 40;
-    expect(sim.startRaid('elix', 'PUMP').ok).toBe(true);
-    expect(sim.hero.shield).toBe(sim.hero.maxShield);
+    expect(m.openPosition('elix', 'LONG', 100_000, 10)).toBeTruthy();
+    m.stocks.elix.price = 38; // -5% * 10 = -50% 浮亏
+    const redStats = computeWeaponStats(sim.currentWeapon, m.stocks.elix, m.positions);
+    expect(redStats.mutationTier).toBe('REDLINE_BERSERK');
+    expect(redStats.attackSpeedMult).toBeGreaterThan(1.4);
 
-    // 切入护盘第 2 波 -> 刷出「空头猎手头目 · 暗影秃鹫」
+    // 融券逆向铭刻：无仓遇跌停同样直接触发 BUBBLE_AWAKENED 形态质变！
+    expect(sim.toggleWeaponShortEngrave('SWORD').ok).toBe(true);
+    m.positions = [];
+    m.stocks.elix.price = 35.5; // < -10%
+    const awkStats = computeWeaponStats(sim.currentWeapon, m.stocks.elix, m.positions);
+    expect(awkStats.mutationTier).toBe('BUBBLE_AWAKENED');
+    expect(awkStats.isLimitFrenzy).toBe(true);
+
+    // 击碎老板护盘金盾 -> 自动触发大盘熔断全局子弹时间！
+    sim.startRaid('elix', 'DUMP');
     sim.enterRaidWave(2);
-    expect(sim.enemies[0].kind).toBe('BOSS_SHORT_HUNTER');
-    expect(sim.getActiveBossDisplayName()).toBe(SHORT_HUNTER_NAME);
-
-    // 打掉空头头目 15% 血量 -> 股价立刻实时顺推上涨（不再死寂）
-    const priceBeforeHit = m.stocks.elix.price;
     const boss = sim.enemies[0];
-    sim.damageEnemy(boss, Math.ceil(boss.maxHp * 0.15), false, 1, 0);
-    expect(m.stocks.elix.price).toBeGreaterThan(priceBeforeHit);
-    expect(sim.sfxEvents.some((ev) => ev.kind === 'STOCK_PULSE_GOOD')).toBe(true);
-
-    // 英雄吃重击（>=20伤害）-> 股价实时反噬下跌
-    const priceBeforeHeroHit = m.stocks.elix.price;
-    sim.hero.invulnTimer = 0;
-    sim.damageHero(25);
-    expect(m.stocks.elix.price).toBeLessThan(priceBeforeHeroHit);
-    expect(sim.sfxEvents.some((ev) => ev.kind === 'STOCK_PULSE_BAD')).toBe(true);
+    boss.goldShieldHp = 100;
+    boss.goldShieldMax = 340;
+    boss.goldShieldTimer = 8;
+    sim.damageEnemy(boss, 500, true, 1, 0);
+    expect(boss.goldShieldHp).toBe(0);
+    expect(sim.circuitBreakerTimer).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('12. 经济主权与封板 +20% 绩效红利：低固定补贴 + 带仓封板平仓免手续费并领分红', () => {
+  it('7. 三大终局分支（真结局A【弑神散户】 / 结局B【华尔街新魔王】 / 结局C【人民铁匠铺】）判定精确', () => {
     const m = new MarketEngine();
     const sim = new CombatSim(m);
-    m.stocks.elix.prevClose = 40;
-    m.stocks.elix.price = 40;
 
-    // 20 万 × 20 倍买跌，随后进本砸盘打至跌停封板（36.00）
-    expect(sim.openPlayerPosition('elix', 'SHORT', 200_000, 20).ok).toBe(true);
-    expect(sim.startRaid('elix', 'DUMP').ok).toBe(true);
-    m.tick({ elix: -0.12 }, true); // 打到 -10% 跌停 36.00
-    sim.resolveRaidBossChoice('DUMP');
+    // 结局 B：签契约收黑钱当新任魔王
+    expect(sim.narrative.evaluateEnding(m, 'TAKE_BRIBE').kind).toBe('WOLF_NEW_DEMON');
 
-    expect(sim.phase).toBe('RAID_HARVEST');
-    expect(sim.lastRaidHarvest?.bounty).toBe(50_000); // 基础补贴仅 5 万，不再盖过炒股大钱
-    expect(sim.lastRaidHarvest?.isLimitHit).toBe(true);
-    expect(sim.lastRaidHarvest?.limitBonusRate).toBe(0.2);
+    // 结局 C：零黑钱养寇 + 老王铁铺摘帽 + 诺拉 Lv.3 + 斩杀玛门
+    m.stocks.rust.stGraduated = true;
+    sim.narrative.npcs.NORA.level = 3;
+    sim.narrative.collusionCount = 0;
+    expect(sim.narrative.evaluateEnding(m, 'SLAY_EXPOSURE').kind).toBe('PEOPLE_FORGE');
 
-    // 战果收割卡一键平仓：免平仓费 + 交易净利 40 万额外享 +20%（+8 万）封板分红 = +48 万！
-    const closeRes = sim.closePositionsForStock('elix', { fromRaidHarvest: true });
-    expect(closeRes.closedCount).toBe(1);
-    expect(closeRes.totalBonus).toBeCloseTo(80_000, 0);
-    expect(closeRes.totalPnl).toBeCloseTo(480_000, 0);
+    // 真结局 A：集齐 4 铁证 + 老莫/克拉拉 Lv.3 + 斩杀玛门
+    m.stocks.rust.stGraduated = false;
+    sim.narrative.collectEvidence('ev_balrog');
+    sim.narrative.collectEvidence('ev_lich');
+    sim.narrative.collectEvidence('ev_cartel_ledger');
+    sim.narrative.collectEvidence('ev_chimera_ipo');
+    sim.narrative.npcs.CLARA.level = 3;
+    sim.narrative.npcs.OLD_MO.level = 3;
+    expect(sim.narrative.evaluateEnding(m, 'SLAY_EXPOSURE').kind).toBe('TRUE_RETAIL_GODSLAYER');
+  });
+
+  it('8. 历史审计缺陷全回归：跨读档反手平仓不串单(T11)、非法本金拦截(T08)、同帧清场与熔岩致死互斥(W06)', () => {
+    // (1) T08: 0、负数、NaN、小于1万本金一律严格拒绝
+    const m1 = new MarketEngine();
+    m1.cash = 500_000;
+    expect(m1.openPosition('elix', 'LONG', 0, 10).ok).toBe(false);
+    expect(m1.openPosition('elix', 'LONG', -50_000, 10).ok).toBe(false);
+    expect(m1.openPosition('elix', 'LONG', Number.NaN, 10).ok).toBe(false);
+    expect(m1.openPosition('elix', 'LONG', MIN_ORDER_MARGIN - 1, 10).ok).toBe(false);
+    expect(m1.positions.length).toBe(0);
+
+    // (2) T11 & W09: 建多单 -> 序列化读档 -> 同股再建空单 -> 指定平掉空单，多单必须完好保留！
+    const simA = new CombatSim(m1);
+    simA.beginPrologueOrSkip(true);
+    expect(simA.openPlayerPosition('elix', 'LONG', 50_000, 5).ok).toBe(true);
+    const savedJson = serializeGameState(simA);
+    expect(peekSaveSummary(savedJson)?.day).toBe(1);
+
+    const simB = new CombatSim(new MarketEngine());
+    expect(deserializeGameState(savedJson, simB)).toBe(true);
+    expect(simB.openPlayerPosition('elix', 'SHORT', 50_000, 5).ok).toBe(true);
+    expect(simB.market.positions.length).toBe(2);
+    const shortPos = simB.market.positions.find((p) => p.dir === 'SHORT')!;
+    expect(simB.closePlayerPosition(shortPos.id).ok).toBe(true);
+    expect(simB.market.positions.length).toBe(1);
+    expect(simB.market.positions[0].dir).toBe('LONG');
+
+    // (3) W06: 终局房最后一名首领被弹体击杀的同一帧脚下有致死熔岩，必须互斥判清场而不扣死主角
+    const m3 = new MarketEngine();
+    const sim3 = new CombatSim(m3);
+    sim3.beginPrologueOrSkip(true);
+    m3.rankTier = 5;
+    m3.stocks.boss.unlocked = true;
+    m3.cash = 200_000_000;
+    expect(sim3.startRaid('boss', 'DUMP').ok).toBe(true);
+    sim3.enterRaidWave(2);
+    sim3.hero.hp = 10;
+    sim3.hero.shield = 0;
+    sim3.hero.invulnTimer = 0;
+    const boss = sim3.enemies[0];
+    boss.hp = 5;
+    sim3.projectiles.push({
+      id: 999,
+      fromHero: true,
+      kind: 'SLASH_WAVE',
+      x: boss.x,
+      z: boss.z,
+      vx: 0,
+      vz: 0,
+      radius: 3.0,
+      damage: 100,
+      ttl: 0.5,
+      maxTtl: 0.5,
+      pierce: true
+    });
+    sim3.hazards.push({
+      id: 998,
+      kind: 'LAVA',
+      x: sim3.hero.x,
+      z: sim3.hero.z,
+      radius: 3.0,
+      ttl: 2.0,
+      maxTtl: 2.0,
+      dps: 999
+    });
+    sim3.update(0.016, { moveX: 0, moveZ: 0, aimWorldX: 0, aimWorldZ: 0, firing: false });
+    expect(sim3.hero.hp).toBe(10);
+    expect(sim3.phase).toBe('RAID_CHOICE');
+  });
+
+  it('9. 五大盟友羁绊升级特权实装（老莫延长熔断、莉莉丝降息扩额、诺拉打折、影满级送卷轴）', () => {
+    const m = new MarketEngine();
+    const sim = new CombatSim(m);
+    sim.beginPrologueOrSkip(true);
+    m.cash = 50_000_000;
+
+    // 升级老莫至 Lv.5 -> 熔断子弹时间达 8.0 秒，红温撬板连击降至 8 刀
+    for (let i = 0; i < 4; i++) {
+      expect(sim.handleDialogueAction('UPGRADE_NPC_OLD_MO').ok).toBe(true);
+    }
+    expect(sim.narrative.getCircuitBreakerDuration()).toBe(8.0);
+    expect(sim.narrative.getRedlineComboRequired()).toBe(8);
+
+    // 升级莉莉丝至 Lv.5 -> 日息降至 1.5%，强平缓冲线放宽至 92%
+    for (let i = 0; i < 4; i++) {
+      expect(sim.handleDialogueAction('UPGRADE_NPC_LILITH').ok).toBe(true);
+    }
+    expect(m.loanDailyRate).toBeCloseTo(0.015, 4);
+    expect(sim.narrative.getMaxMarginLossRatio()).toBeCloseTo(0.92, 2);
+
+    // 升级诺拉至 Lv.4 -> 武器强化费用减免 35%
+    for (let i = 0; i < 3; i++) {
+      expect(sim.handleDialogueAction('UPGRADE_NPC_NORA').ok).toBe(true);
+    }
+    expect(sim.narrative.getWeaponUpgradeDiscountMult()).toBeCloseTo(0.65, 2);
+
+    // 升级影至 Lv.5 -> 新一天自动获赠 1 张商战卷轴，且 Lv.3 已自动拿到证据③
+    for (let i = 0; i < 4; i++) {
+      expect(sim.handleDialogueAction('UPGRADE_NPC_SHADOW').ok).toBe(true);
+    }
+    expect(sim.narrative.evidences.has('ev_cartel_ledger')).toBe(true);
+    const totalScrollsBefore = Object.values(m.scrolls).reduce((a, b) => a + b, 0);
+    sim.startNextDay();
+    const totalScrollsAfter = Object.values(m.scrolls).reduce((a, b) => a + b, 0);
+    expect(totalScrollsAfter).toBe(totalScrollsBefore + 1);
+  });
+
+  it('10. 草根太刀居合一闪、加特林追踪火箭弹与红温 12 连击撬板救仓闭环验证', () => {
+    const m = new MarketEngine();
+    const sim = new CombatSim(m);
+    sim.beginPrologueOrSkip(true);
+    m.cash = 10_000_000;
+
+    // 解锁并装备草根传家打刀，进本施放疾风居合一闪斩穿敌人
+    expect(sim.unlockOrEquipWeapon('KATANA').ok).toBe(true);
+    expect(sim.activeWeaponKind).toBe('KATANA');
+    expect(sim.openPlayerPosition('elix', 'LONG', 100_000, 10).ok).toBe(true);
+    m.stocks.elix.prevClose = m.stocks.elix.price;
+    m.stocks.elix.price = +(m.stocks.elix.prevClose * 0.95).toFixed(2); // -50% 浮亏 -> 红温狂暴
+
+    expect(sim.startRaid('elix', 'PUMP').ok).toBe(true);
+    expect(sim.currentWeaponStats.mutationTier).toBe('REDLINE_BERSERK');
+    const enemy = sim.enemies[0];
+    enemy.hp = 5000;
+    enemy.maxHp = 5000;
+    const priceBeforeCombo = m.stocks.elix.price;
+
+    // 连续命中 12 刀 -> 触发绝境带货撬板强拉股价 4.5%！
+    for (let i = 0; i < 12; i++) {
+      sim.damageEnemy(enemy, 20, false, 1, 0);
+    }
+    expect(m.stocks.elix.price).toBeGreaterThan(priceBeforeCombo);
+
+    // 施放居合一闪战技位移并重创路径敌人
+    sim.hero.skillCd = 0;
+    const hpBeforeSlash = enemy.hp;
+    sim.performRightSkill(enemy.x, enemy.z);
+    expect(enemy.hp).toBeLessThan(hpBeforeSlash);
+  });
+
+  it('11. 2.1 老莫四步聚光灯新手引导全闭环（买跌->砸盘->首战砸设施因果反馈->平仓落袋）与存档恢复', () => {
+    const m = new MarketEngine();
+    const sim = new CombatSim(m);
+    sim.beginPrologueOrSkip(false);
+    sim.advancePrologue();
+    sim.advancePrologue();
+    sim.advancePrologue();
+
+    // 刚出序章：停盘、锁定精灵药业、处于阶段1与步骤1(OPEN_SHORT)
+    expect(sim.phase).toBe('TRADING_HALL');
+    expect(sim.marketSpeed).toBe(0);
+    expect(sim.selectedStockId).toBe('elix');
+    expect(sim.onboarding.active).toBe(true);
+    expect(sim.onboarding.step).toBe('OPEN_SHORT');
+    expect(sim.onboarding.unlockStage).toBe(1);
+
+    // 步骤 1 -> 步骤 2：买跌精灵药业
+    expect(sim.openPlayerPosition('elix', 'SHORT', 50_000, 10).ok).toBe(true);
+    expect(sim.onboarding.step).toBe('START_RAID');
+
+    // 读档持久性：序列化并还原后仍停在 START_RAID 与 unlockStage = 1
+    const snap = serializeGameState(sim);
+    const restored = new CombatSim(new MarketEngine());
+    expect(deserializeGameState(snap, restored)).toBe(true);
+    expect(restored.onboarding.active).toBe(true);
+    expect(restored.onboarding.step).toBe('START_RAID');
+    expect(restored.onboarding.unlockStage).toBe(1);
+
+    // 步骤 2 -> 步骤 3：进厂砸盘（阶段 1 不增警戒、无宿敌截杀）
+    expect(restored.startRaid('elix', 'DUMP').ok).toBe(true);
+    expect(restored.onboarding.step).toBe('FIRST_COMBAT');
+    expect(restored.market.cartelHeat).toBe(0);
+
+    // 标记按键与砸毁首个敌方设施 -> 触发大字因果反馈
+    restored.markTutorialKeyUsed('move');
+    restored.markTutorialKeyUsed('attack');
+    expect(restored.onboarding.seenKeys.move).toBe(true);
+    const enemyProp = restored.props.find((p) => !p.friendly)!;
+    enemyProp.hp = 10;
+    restored.hero.x = enemyProp.x;
+    restored.hero.z = enemyProp.z;
+    restored.hero.skillCd = 0;
+    restored.performRightSkill(enemyProp.x, enemyProp.z);
+    // 推进 0.35 秒让重锤天降落地砸碎敌方设施
+    restored.update(0.35, { moveX: 0, moveZ: 0, aimWorldX: enemyProp.x, aimWorldZ: enemyProp.z, firing: false });
+    expect(restored.onboarding.firstPropSmashed).toBe(true);
+    expect(restored.firstPropCausalTimer).toBeGreaterThan(0);
+
+    // 午休安全屋阶段 1 不刷宿敌截杀
+    restored.enterNoonHub();
+    expect(restored.pendingAmbushRival).toBeNull();
+
+    // 步骤 3 -> 步骤 4：斩杀首领进入收割弹窗
+    restored.resolveRaidBossChoice('SLAY_EXPOSURE');
+    expect(restored.phase).toBe('RAID_HARVEST');
+    expect(restored.onboarding.step).toBe('HARVEST_CLOSE');
+
+    // 步骤 4 -> 完成引导并自动恢复 1 倍速行情
+    const closeRes = restored.closePositionsForStock('elix', { fromRaidHarvest: true });
+    expect(closeRes.closedCount).toBeGreaterThan(0);
+    expect(restored.onboarding.active).toBe(false);
+    expect(restored.onboarding.step).toBe('DONE');
+    expect(restored.marketSpeed).toBe(1);
+  });
+
+  it('12. 2.1 三阶段渐进解锁（第2天克拉拉卡片->第3天影卡片，以及提前晋升第2幕直通阶段3）', () => {
+    const m = new MarketEngine();
+    const sim = new CombatSim(m);
+    sim.beginPrologueOrSkip(false);
+    sim.advancePrologue();
+    sim.advancePrologue();
+    sim.advancePrologue();
+    expect(sim.onboarding.unlockStage).toBe(1);
+
+    // 跳过引导应恢复 1 倍速且关闭引导
+    sim.skipOnboarding();
+    expect(sim.onboarding.active).toBe(false);
+    expect(sim.marketSpeed).toBe(1);
+
+    // 进入第 2 天 -> 解锁阶段 2 并弹出克拉拉介绍卡
+    sim.startNextDay();
+    expect(m.day).toBe(2);
+    expect(sim.onboarding.unlockStage).toBe(2);
+    expect(sim.onboarding.pendingFeatureIntro?.speakerId).toBe('CLARA');
+    sim.dismissFeatureIntro();
+    expect(sim.onboarding.pendingFeatureIntro).toBeNull();
+
+    // 进入第 3 天 -> 解锁阶段 3 并弹出刺客·影介绍卡
+    sim.startNextDay();
+    expect(m.day).toBe(3);
+    expect(sim.onboarding.unlockStage).toBe(3);
+    expect(sim.onboarding.pendingFeatureIntro?.speakerId).toBe('SHADOW');
+
+    // 提前于第 1 天缴清死线晋升第 2 幕 -> 直接跃升至阶段 3
+    const mFast = new MarketEngine();
+    const simFast = new CombatSim(mFast);
+    simFast.beginPrologueOrSkip(false);
+    simFast.advancePrologue();
+    simFast.advancePrologue();
+    simFast.advancePrologue();
+    expect(simFast.onboarding.unlockStage).toBe(1);
+    mFast.cash = 600_000;
+    expect(simFast.payActQuotaPlayer().ok).toBe(true);
+    expect(mFast.rankTier).toBe(2);
+    expect(simFast.onboarding.unlockStage).toBe(3);
+    expect(simFast.onboarding.pendingFeatureIntro?.speakerId).toBe('SHADOW');
+  });
+
+  it('13. 2.1 全站直白中文零缩写守卫（核心静态文案不得出现 Lv. / × / IPO / K线 / 做T / *ST / Boss）', () => {
+    const forbidden = /Lv\.|×|IPO|K\s*线|做T|\*ST|Boss|BOSS/;
+    const samples: string[] = [
+      ...STOCK_CATALOG.flatMap((s) => [s.name, s.sector, s.traitLabel, s.bossName, s.bossPleadLine, s.bossSlayHeadline, s.bossBribeHeadline]),
+      ...RAID_BOON_POOL.flatMap((b) => [b.tag, b.title, b.desc]),
+      ...WEAPON_CATALOG.flatMap((w) => [w.name, w.awakenedName, w.shortDesc, w.awakenedDesc, w.skillName, w.skillDesc]),
+      ...EVIDENCE_CATALOG.flatMap((e) => [e.title, e.sourceHint, e.summary]),
+      ...TACTICAL_SCROLLS.flatMap((sc) => [sc.name, sc.desc]),
+      ...ACHIEVEMENT_CATALOG.flatMap((a) => [a.title, a.desc]),
+      ...PROLOGUE_BEATS.flatMap((p) => [p.speakerName, p.speakerTitle, p.headline, p.fakePriceText, p.fakePnlText, p.primaryBtn, ...p.lines]),
+      ...ACT_QUOTAS.flatMap((q) => [q.title, q.subtitle, q.desc])
+    ];
+    const violations = samples.filter((text) => forbidden.test(text));
+    expect(violations).toEqual([]);
   });
 });

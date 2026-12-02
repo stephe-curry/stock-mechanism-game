@@ -1,36 +1,30 @@
-export type StageTheme = 'MINE' | 'SWAMP' | 'VAULT' | 'HQ';
+export type StageTheme = 'MINE' | 'SWAMP' | 'VAULT' | 'HQ' | 'ARENA';
 
 export type StockId =
+  | 'rust'
   | 'elix'
-  | 'gobx'
   | 'mine'
+  | 'gobx'
   | 'anvl'
+  | 'holy'
+  | 'boom'
   | 'crow'
-  | 'bone'
-  | 'bank'
-  | 'tea'
-  | 'chip'
-  | 'lava'
-  | 'ship'
-  | 'land'
-  | 'chem'
-  | 'eye'
-  | 'tour'
-  | 'arms'
-  | 'live'
-  | 'tree'
-  | 'road'
-  | 'food'
-  | 'safe'
+  | 'chim'
   | 'boss';
 
-export type WeaponKind = 'SWORD' | 'DAGGER' | 'STAFF' | 'GUN';
+export type WeaponKind = 'SWORD' | 'DAGGER' | 'STAFF' | 'GUN' | 'KATANA';
 
-export type RankTier = 1 | 2 | 3 | 4;
+export type RankTier = 1 | 2 | 3 | 4 | 5;
 
 export type RaidIntent = 'DUMP' | 'PUMP';
 
-export type BossKind = 'BOSS_BALROG' | 'BOSS_LICH' | 'BOSS_DRAGON' | 'BOSS_CHAIRMAN' | 'BOSS_SHORT_HUNTER';
+export type BossKind =
+  | 'BOSS_BALROG'
+  | 'BOSS_LICH'
+  | 'BOSS_DRAGON'
+  | 'BOSS_CHAIRMAN'
+  | 'BOSS_SHORT_HUNTER'
+  | 'BOSS_RIVAL';
 
 export type MarketSpeed = 0 | 1 | 2;
 
@@ -52,7 +46,13 @@ export type SfxKind =
   | 'COIN'
   | 'DASH'
   | 'VICTORY'
-  | 'DEFEAT';
+  | 'DEFEAT'
+  | 'BELL_RING'
+  | 'CIRCUIT_BREAKER'
+  | 'BUBBLE_OVERDRIVE'
+  | 'BUBBLE_BURST'
+  | 'PAGER_BEEP'
+  | 'VOICE_BLIP';
 
 export interface SfxEvent {
   kind: SfxKind;
@@ -61,9 +61,12 @@ export interface SfxEvent {
 
 export type GamePhase =
   | 'INTRO'
+  | 'PROLOGUE'
   | 'TRADING_HALL'
+  | 'NPC_DIALOGUE'
   | 'RAID_COMBAT'
   | 'RAID_BOON'
+  | 'RAID_NOON_HUB'
   | 'RAID_CHOICE'
   | 'RAID_HARVEST'
   | 'RAID_DEFEAT'
@@ -72,12 +75,121 @@ export type GamePhase =
   | 'VICTORY'
   | 'GAME_OVER';
 
+export type NpcId = 'OLD_MO' | 'CLARA' | 'LILITH' | 'NORA' | 'SHADOW';
+
+export type PortraitId = NpcId | 'ARTHUR' | 'BOSS_PLEAD' | 'CHAIRMAN' | 'RIVAL';
+
+export type EvidenceId = 'ev_balrog' | 'ev_lich' | 'ev_cartel_ledger' | 'ev_chimera_ipo';
+
+export type ScrollId = 'sc_royal_order' | 'sc_muddy_short' | 'sc_halt_lock' | 'sc_vol_overdrive';
+
+export type EndingKind = 'TRUE_RETAIL_GODSLAYER' | 'WOLF_NEW_DEMON' | 'PEOPLE_FORGE';
+
+export type RivalId = 'arthur' | 'evelyn' | 'ziggs' | 'vayne' | 'balin' | 'wendy' | 'jack' | 'aqing';
+
+export type MutationTier = 'NORMAL' | 'PROFIT_GLOW' | 'BUBBLE_AWAKENED' | 'REDLINE_BERSERK';
+
+export interface ActQuotaConfig {
+  act: RankTier;
+  title: string;
+  subtitle: string;
+  deadlineDay: number;
+  quotaAmount: number;
+  loanLimit: number;
+  stockCount: number;
+  desc: string;
+}
+
+export interface TacticalScrollDef {
+  id: ScrollId;
+  icon: string;
+  name: string;
+  baseCost: number;
+  desc: string;
+  heatGain: number;
+}
+
+export interface InsiderTip {
+  day: number;
+  stockId: StockId;
+  claimedDir: 'UP' | 'DOWN';
+  actualDir: 'UP' | 'DOWN';
+  isTrap: boolean;
+  verified: boolean;
+  headline: string;
+  trapRevealText: string;
+  triggered: boolean;
+}
+
+export interface PagerMsg {
+  id: number;
+  sender: string;
+  avatarIcon: string;
+  badge: string;
+  text: string;
+  tone: 'RIVAL' | 'TIP' | 'ALLY' | 'ALERT';
+  stockId?: StockId;
+}
+
+export interface RivalTrader {
+  id: RivalId;
+  rank: number;
+  name: string;
+  title: string;
+  icon: string;
+  capeColor: string;
+  favStockId: StockId;
+  dir: 'LONG' | 'SHORT';
+  leverage: number;
+  todayReturnPct: number;
+  liquidatedToday: boolean;
+  defeatedCount: number;
+  tauntUp: string;
+  tauntDown: string;
+  ambushLine: string;
+}
+
+export interface NpcState {
+  id: NpcId;
+  name: string;
+  title: string;
+  venue: string;
+  icon: string;
+  level: number;
+  maxLevel: number;
+  talkedToday: boolean;
+}
+
+export interface DialogueChoice {
+  label: string;
+  subText?: string;
+  disabled?: boolean;
+  actionId: string;
+}
+
+export interface ActiveDialogue {
+  speakerId: PortraitId;
+  speakerName: string;
+  speakerTitle: string;
+  lines: string[];
+  choices: DialogueChoice[];
+  returnPhase: GamePhase;
+}
+
 export interface RaidLedger {
   cashBeforeRaid: number;
   combatDrops: number;
   bounty: number;
+  bribeIncome: number;
   paparazziReward: number;
   medicalFee: number;
+}
+
+export interface LinkedStockImpact {
+  stockId: StockId;
+  stockName: string;
+  stockIcon: string;
+  deltaPct: number;
 }
 
 export interface RaidHarvestReport {
@@ -85,13 +197,17 @@ export interface RaidHarvestReport {
   stockName: string;
   stockIcon: string;
   entryIntent: RaidIntent;
-  action: 'DUMP' | 'PUMP';
+  action: 'SLAY_EXPOSURE' | 'TAKE_BRIBE';
   bossDisplayName: string;
   startPrice: number;
   endPrice: number;
   bounty: number;
+  bribeGold: number;
   isLimitHit: boolean;
+  isBubbleOverdrive: boolean;
   limitBonusRate: number;
+  evidenceDropped?: EvidenceId;
+  linkedImpacts: LinkedStockImpact[];
   ledger: RaidLedger;
 }
 
@@ -100,21 +216,12 @@ export interface RaidDefeatReport {
   stockName: string;
   stockIcon: string;
   intent: RaidIntent;
-  wave: 1 | 2;
+  wave: 1 | 2 | 3;
   bossName: string;
   startPrice: number;
   endPrice: number;
   medicalFee: number;
   ledger: RaidLedger;
-}
-
-export interface RankTierConfig {
-  tier: RankTier;
-  name: string;
-  unlockEquity: number;
-  loanLimit: number;
-  stockCount: number;
-  desc: string;
 }
 
 export interface StockCatalogItem {
@@ -126,9 +233,15 @@ export interface StockCatalogItem {
   unlockTier: RankTier;
   initPrice: number;
   baseVol: number;
+  isStStock?: boolean;
+  isInverseVix?: boolean;
   stageTheme: StageTheme;
   bossKind: BossKind;
   bossName: string;
+  bossPleadLine: string;
+  bossSlayHeadline: string;
+  bossBribeHeadline: string;
+  evidenceDrop?: EvidenceId;
   isFinalCompany?: boolean;
 }
 
@@ -155,6 +268,14 @@ export interface StockState {
   trendBias: number;
   newsDrift: number;
   newsDriftTicks: number;
+  isStStock: boolean;
+  stGraduated: boolean;
+  stDelisted: boolean;
+  isInverseVix: boolean;
+  bubbleUnsealedUp: boolean;
+  bubbleUnsealedDown: boolean;
+  haltLockedToday: boolean;
+  volBoostTicks: number;
   stageTheme: StageTheme;
   bossKind: BossKind;
   bossName: string;
@@ -178,10 +299,12 @@ export interface Position {
 export interface WeaponDef {
   kind: WeaponKind;
   name: string;
+  awakenedName: string;
   icon: string;
   unlockCost: number;
   baseDamage: number;
   shortDesc: string;
+  awakenedDesc: string;
   skillName: string;
   skillDesc: string;
 }
@@ -193,6 +316,7 @@ export interface WeaponInstance {
   baseDamage: number;
   level: number;
   unlocked: boolean;
+  shortEngraved: boolean;
 }
 
 export interface ComputedWeaponStats {
@@ -201,6 +325,10 @@ export interface ComputedWeaponStats {
   profitMult: number;
   visualScale: number;
   isLimitFrenzy: boolean;
+  mutationTier: MutationTier;
+  attackSpeedMult: number;
+  moveSpeedMult: number;
+  damageTakenMult: number;
   statusBadge: string;
 }
 
@@ -210,9 +338,15 @@ export type MarketNoticeType =
   | 'MARGIN_CALL'
   | 'LIMIT_UP'
   | 'LIMIT_DOWN'
+  | 'BUBBLE_OVERDRIVE'
+  | 'BUBBLE_BURST'
+  | 'ST_GRADUATED'
+  | 'ST_DELISTED'
   | 'FLASH_NEWS'
   | 'LOAN_INTEREST'
   | 'RANK_UP'
+  | 'QUOTA_PAID'
+  | 'QUOTA_FAILED'
   | 'ORDER_FLOW';
 
 export interface MarketNotice {
@@ -248,6 +382,8 @@ export interface TradeStats {
   worstTradePnL: number;
   liquidations: number;
   raidsCompleted: number;
+  bubblesTriggered: number;
+  rivalsDefeated: number;
 }
 
 export interface RaidBoon {
@@ -255,6 +391,7 @@ export interface RaidBoon {
   icon: string;
   title: string;
   desc: string;
+  tag: string;
 }
 
 export interface BossTelegraph {
@@ -312,7 +449,8 @@ export type VisualEventKind =
   | 'POISON_SPLAT'
   | 'SLASH_SCAR'
   | 'PROP_SMASH'
-  | 'DASH_DUST';
+  | 'DASH_DUST'
+  | 'CIRCUIT_PULSE';
 
 export interface CombatVisualEvent {
   kind: VisualEventKind;
@@ -323,7 +461,29 @@ export interface CombatVisualEvent {
   radius?: number;
 }
 
-export interface OnboardingFlags {
-  tutorialEnabled: boolean;
-  completedSteps: string[];
+export type OnboardingStep =
+  | 'OPEN_SHORT'
+  | 'START_RAID'
+  | 'FIRST_COMBAT'
+  | 'HARVEST_CLOSE'
+  | 'DONE';
+
+export type UnlockStage = 1 | 2 | 3;
+
+export interface FeatureIntroCard {
+  stage: 2 | 3;
+  speakerId: PortraitId;
+  speakerName: string;
+  title: string;
+  line: string;
+  unlockedTags: string[];
+}
+
+export interface OnboardingState {
+  active: boolean;
+  step: OnboardingStep;
+  unlockStage: UnlockStage;
+  seenKeys: { move: boolean; attack: boolean; skill: boolean; dash: boolean };
+  firstPropSmashed: boolean;
+  pendingFeatureIntro: FeatureIntroCard | null;
 }

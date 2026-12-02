@@ -255,7 +255,7 @@ export class PaperStage {
 
     // 北墙中央动态公司招牌（挂在大门正上方，面向 2.5D 俯视角微倾）
     const signMat = new THREE.MeshBasicMaterial({
-      map: this.sprites.getCompanySignboardTexture('elix', '🧪', '精灵药水', '生产制药厂区', 'SWAMP'),
+      map: this.sprites.getCompanySignboardTexture('elix', '🧪', '精灵药业', '炼金制药车间', 'SWAMP'),
       transparent: true
     });
     this.companySignMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 2.4), signMat);
@@ -265,7 +265,7 @@ export class PaperStage {
 
     // 地板中央低饱和公司图标水印（克制透明，绝不遮挡战斗红圈）
     const emblemMat = new THREE.MeshBasicMaterial({
-      map: this.sprites.getFloorEmblemTexture('elix', '🧪', '精灵药水', 'SWAMP'),
+      map: this.sprites.getFloorEmblemTexture('elix', '🧪', '精灵药业', 'SWAMP'),
       transparent: true,
       opacity: 0.25,
       depthWrite: false
@@ -318,7 +318,7 @@ export class PaperStage {
     floorMat.map = floorTex;
     floorMat.needsUpdate = true;
 
-    this.arenaBannerGroup.visible = false;
+    this.arenaBannerGroup.visible = theme === 'ARENA';
 
     if (theme === 'MINE') {
       this.scene.background = new THREE.Color(0x14171f);
@@ -450,6 +450,10 @@ export class PaperStage {
         case 'DASH_DUST':
           this.particles.burst(ev.x, 0.25, ev.z, ev.color, ev.count ?? 7, 3.2, 2.0, 0.36, 0.26, 0.2);
           break;
+        case 'CIRCUIT_PULSE':
+          this.particles.burst(ev.x, 1.0, ev.z, 0xfacc15, ev.count ?? 28, 10.5, 5.5, 0.75, 0.4, 0.4);
+          this.decals.add(ev.x, ev.z, ev.radius ?? 4.2, 0x38bdf8, 0.36, 4.5);
+          break;
       }
     }
   }
@@ -487,10 +491,12 @@ export class PaperStage {
       this.stageArchitecture.scale.set(1, 1, 1);
     }
 
-    this.dirLight.intensity = 1.38;
-    this.hemiLight.intensity = 0.85;
-    const torchHex =
-      nextTheme === 'SWAMP'
+    const inBulletTime = sim.phase === 'RAID_COMBAT' && sim.circuitBreakerTimer > 0;
+    this.dirLight.intensity = inBulletTime ? 0.92 : 1.38;
+    this.hemiLight.intensity = inBulletTime ? 1.22 : 0.85;
+    const torchHex = inBulletTime
+      ? 0x38bdf8
+      : nextTheme === 'SWAMP'
         ? 0xa855f7
         : nextTheme === 'HQ'
           ? 0x38bdf8
@@ -556,18 +562,34 @@ export class PaperStage {
     const sx = 1 / Math.sqrt(sy);
     this.heroMesh.scale.set(sx * faceSign, sy, 1);
     this.heroMesh.position.y = hopY;
-    this.parryRing.visible = false;
 
     const w = sim.currentWeapon;
     const wStats = sim.currentWeaponStats;
+    const ringMat = this.parryRing.material as THREE.MeshBasicMaterial;
+    if (sim.phase === 'RAID_COMBAT' && sim.circuitBreakerTimer > 0) {
+      this.parryRing.visible = true;
+      ringMat.color.setHex(0xfacc15);
+      const pulse = 1.15 + Math.sin(this.clockTime * 10) * 0.12;
+      this.parryRing.scale.set(pulse, 1, pulse);
+    } else if (sim.phase === 'RAID_COMBAT' && wStats.mutationTier === 'REDLINE_BERSERK') {
+      this.parryRing.visible = true;
+      ringMat.color.setHex(0xef4444);
+      const pulse = 1.05 + Math.sin(this.clockTime * 14) * 0.1;
+      this.parryRing.scale.set(pulse, 1, pulse);
+    } else {
+      this.parryRing.visible = false;
+    }
+
     const wMat = this.weaponMesh.material as THREE.MeshStandardMaterial;
     const nextTex = this.sprites.getWeaponTexture(w.kind, wStats.isLimitFrenzy);
     if (wMat.map !== nextTex) {
       wMat.map = nextTex;
       wMat.needsUpdate = true;
     }
-    wMat.emissive.setHex(wStats.isLimitFrenzy ? 0xb45309 : 0x000000);
-    wMat.emissiveIntensity = wStats.isLimitFrenzy ? 1.15 : 0;
+    wMat.emissive.setHex(
+      wStats.isLimitFrenzy ? 0xb45309 : wStats.mutationTier === 'REDLINE_BERSERK' ? 0x991b1b : 0x000000
+    );
+    wMat.emissiveIntensity = wStats.isLimitFrenzy ? 1.15 : wStats.mutationTier === 'REDLINE_BERSERK' ? 0.85 : 0;
 
     let swingOffset = 0;
     if (sim.hero.swingVisualTimer > 0 && w.kind !== 'GUN') {
@@ -578,13 +600,51 @@ export class PaperStage {
     const sc = wStats.visualScale;
     this.weaponMesh.scale.set(sc, sc, sc);
 
-    this.syncTelegraphs(sim);
-    this.syncHazards(sim, dt);
-    this.syncProps(sim, dt);
-    this.syncEnemies(sim, dt);
-    this.syncProjectiles(sim);
+    if (sim.phase !== 'RAID_COMBAT') {
+      this.clearDynamicCombatMeshes();
+    } else {
+      this.syncTelegraphs(sim);
+      this.syncHazards(sim, dt);
+      this.syncProps(sim, dt);
+      this.syncEnemies(sim, dt);
+      this.syncProjectiles(sim);
+    }
 
     this.renderer.render(this.scene, this.camera);
+  }
+
+  public clearDynamicCombatMeshes(): void {
+    for (const grp of this.telegraphMeshes.values()) {
+      this.disposeObject3D(grp);
+      this.scene.remove(grp);
+    }
+    this.telegraphMeshes.clear();
+
+    for (const m of this.hazardMeshes.values()) {
+      this.disposeObject3D(m);
+      this.scene.remove(m);
+    }
+    this.hazardMeshes.clear();
+
+    for (const grp of this.propMeshes.values()) {
+      this.disposeObject3D(grp);
+      this.scene.remove(grp);
+    }
+    this.propMeshes.clear();
+    this.propPops.clear();
+
+    for (const grp of this.enemyMeshes.values()) {
+      this.disposeObject3D(grp);
+      this.scene.remove(grp);
+    }
+    this.enemyMeshes.clear();
+    this.enemyFacingSmooth.clear();
+
+    for (const m of this.projMeshes.values()) {
+      this.disposeObject3D(m);
+      this.scene.remove(m);
+    }
+    this.projMeshes.clear();
   }
 
   /**
@@ -799,9 +859,11 @@ export class PaperStage {
         grp = new THREE.Group();
         const isBoss = isBossKind(e.kind);
         const sz = isBoss
-          ? e.kind === 'BOSS_SHORT_HUNTER'
-            ? 3.15
-            : 3.45
+          ? e.kind === 'BOSS_RIVAL'
+            ? 2.75
+            : e.kind === 'BOSS_SHORT_HUNTER'
+              ? 3.15
+              : 3.45
           : e.kind === 'MARKET_GUARD'
             ? 2.25
             : e.kind === 'GOLD_GOLEM'
@@ -813,7 +875,10 @@ export class PaperStage {
 
         const geo = new THREE.PlaneGeometry(sz, sz);
         geo.translate(0, sz * 0.5, 0);
-        const tex = this.sprites.getEnemyTexture(e.kind);
+        const tex =
+          e.kind === 'BOSS_RIVAL'
+            ? this.sprites.getRivalTexture(e.rivalCapeColor ?? '#ef4444')
+            : this.sprites.getEnemyTexture(e.kind);
         const mat = new THREE.MeshStandardMaterial({
           map: tex,
           transparent: true,
@@ -892,8 +957,11 @@ export class PaperStage {
         let geo: THREE.BufferGeometry;
         let mat: THREE.Material;
         if (p.kind === 'SLASH_WAVE') {
-          geo = new THREE.RingGeometry(1.2, 2.3, 20, 1, -0.9, 1.8).rotateX(-Math.PI / 2);
+          geo = new THREE.RingGeometry(1.25, 2.45, 20, 1, -0.95, 1.9).rotateX(-Math.PI / 2);
           mat = new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide });
+        } else if (p.kind === 'ROCKET') {
+          geo = new THREE.ConeGeometry(0.32, 1.1, 10).rotateZ(-Math.PI / 2);
+          mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
         } else if (p.kind === 'ANVIL_DROP' || p.kind === 'HOLY_PILLAR') {
           geo = new THREE.RingGeometry(0.2, p.radius, 32).rotateX(-Math.PI / 2);
           mat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.68, side: THREE.DoubleSide });
@@ -905,8 +973,8 @@ export class PaperStage {
         this.scene.add(mesh);
         this.projMeshes.set(p.id, mesh);
       }
-      mesh.position.set(p.x, p.kind === 'GRENADE' || p.kind === 'FIREBALL' ? 0.55 : 0.08, p.z);
-      if (p.kind === 'SLASH_WAVE') {
+      mesh.position.set(p.x, p.kind === 'GRENADE' || p.kind === 'ROCKET' || p.kind === 'FIREBALL' ? 0.55 : 0.08, p.z);
+      if (p.kind === 'SLASH_WAVE' || p.kind === 'ROCKET') {
         mesh.rotation.y = -Math.atan2(p.vz, p.vx);
       }
     }

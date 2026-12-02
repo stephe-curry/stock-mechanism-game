@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>魔导FX！勇者证券交易所 (v0.1 原型)</title>
+  <style>
+    :root {
+      --bg: #eef3f0;
+      --card: #ffffff;
+      --card-sub: #f5f8f6;
+      --border: #dfe8e2;
+      --text: #1f2d27;
+      --muted: #6e8078;
+      --chart-bg: #212e33;
+      --up: #52b788;
+      --up-bg: rgba(82, 183, 136, 0.14);
+      --down: #ee7b8b;
+      --down-bg: rgba(238, 123, 139, 0.14);
+      --accent: #3d8b6e;
+      --gold: #d9822b;
+      --gold-bg: #fdf3e7;
+      --purple: #6c5ce7;
+    }
+    body.cn-color {
+      --up: #e85d68;
+      --up-bg: rgba(232, 93, 104, 0.14);
+      --down: #46af7d;
+      --down-bg: rgba(70, 175, 125, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 32px;
+    }
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #52b788, #2d6a4f);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 2px 6px rgba(45,106,79,0.25);
+    }
+    .brand-title { font-weight: 800; font-size: 17px; letter-spacing: 0.3px; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      color: var(--text);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill-btn:hover { border-color: var(--accent); }
+    .pill-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .account-banner {
+      max-width: 1320px;
+      margin: 12px auto 0;
+      padding: 0 14px;
+    }
+    .account-inner {
+      background: linear-gradient(90deg, #dff3e8 0%, #e7f5ed 60%, #fdf3e7 100%);
+      border: 1px solid #cbe6d7;
+      border-radius: 16px;
+      padding: 12px 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+    }
+    .stat-block .label { font-size: 11px; color: #527364; font-weight: 600; }
+    .stat-block .val { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .stat-block .sub { font-size: 11px; color: var(--muted); }
+
+    .layout {
+      max-width: 1320px;
+      margin: 12px auto;
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .col { display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(31, 45, 39, 0.03);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .card-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: var(--card-sub);
+      color: var(--muted);
+    }
+    .badge.up { background: var(--up-bg); color: var(--up); }
+    .badge.down { background: var(--down-bg); color: var(--down); }
+    .badge.gold { background: var(--gold-bg); color: var(--gold); }
+
+    /* Market Header */
+    .quote-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .ticker-big { font-size: 22px; font-weight: 900; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .price-big { text-align: right; font-variant-numeric: tabular-nums; }
+    .price-big .num { font-size: 24px; font-weight: 800; }
+    .price-big .chg { font-size: 13px; font-weight: 700; }
+
+    .selector-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    select.stock-select {
+      flex: 1;
+      min-width: 220px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .ticker-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 600px) { .ticker-strip { grid-template-columns: repeat(2, 1fr); } }
+    .mini-tick {
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      cursor: pointer;
+      font-size: 11px;
+      transition: all 0.12s;
+    }
+    .mini-tick.selected {
+      border-color: var(--accent);
+      background: #e6f4ec;
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .mini-tick .code { font-weight: 800; display: flex; justify-content: space-between; }
+    .mini-tick .nm { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .chart-box {
+      background: var(--chart-bg);
+      border-radius: 14px;
+      padding: 10px 8px 6px 10px;
+      position: relative;
+    }
+    canvas#klineCanvas {
+      width: 100%;
+      height: 250px;
+      display: block;
+    }
+    .chart-foot {
+      display: flex;
+      justify-content: space-between;
+      color: #8fa3ab;
+      font-size: 11px;
+      padding: 4px 6px 2px;
+    }
+
+    .news-bar {
+      margin-top: 10px;
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .news-tag {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      background: #dff3e8;
+      color: #2b7a56;
+    }
+    .news-tag.rumor { background: #fff3cd; color: #996c00; }
+    .news-tag.shock { background: #fde2e4; color: #c92a3e; }
+    .trait-hint {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      background: #f9fbfa;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+    }
+
+    /* Trading controls */
+    .trade-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 14px;
+      align-items: center;
+    }
+    @media (max-width: 560px) { .trade-grid { grid-template-columns: 1fr; } }
+    .margin-box {
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      border-radius: 12px;
+      padding: 6px 8px;
+      gap: 6px;
+      margin-top: 5px;
+    }
+    .margin-box input {
+      border: none;
+      background: transparent;
+      font-size: 17px;
+      font-weight: 800;
+      width: 100%;
+      color: var(--text);
+      outline: none;
+    }
+    .mini-chip {
+      border: none;
+      background: #dff3e8;
+      color: #2b7a56;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--up);
+      margin-top: 8px;
+      cursor: pointer;
+    }
+    .metrics-strip {
+      margin: 12px 0;
+      background: var(--card-sub);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      font-size: 12px;
+    }
+    .metrics-strip .k { color: var(--muted); font-size: 11px; }
+    .metrics-strip .v { font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .btn-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .trade-btn {
+      border: none;
+      border-radius: 13px;
+      padding: 13px 10px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s, opacity 0.15s;
+    }
+    .trade-btn:active { transform: scale(0.98); }
+    .trade-btn.long { background: var(--up); }
+    .trade-btn.short { background: var(--down); }
+
+    /* Positions & Equipment & Boss */
+    .pos-list, .rank-list, .log-list { display: flex; flex-direction: column; gap: 8px; }
+    .pos-item {
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .close-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .close-btn:hover { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+
+    .equip-slots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .slot-box {
+      border: 1px dashed #b7cec1;
+      background: var(--card-sub);
+      border-radius: 12px;
+      padding: 9px;
+      font-size: 12px;
+      min-height: 82px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .slot-box.filled { border-style: solid; border-color: var(--accent); background: #f2faf5; }
+
+    .boss-card {
+      background: linear-gradient(135deg, #2b2338 0%, #1f2937 100%);
+      color: #f9fafb;
+      border-radius: 16px;
+      padding: 15px;
+    }
+    .boss-card .sub { color: #cbd5e1; font-size: 12px; margin-top: 4px; }
+    .boss-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .boss-btn {
+      border: none;
+      border-radius: 11px;
+      padding: 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+    }
+    .boss-btn.slay { background: linear-gradient(135deg, #e11d48, #be123c); }
+    .boss-btn.milk { background: linear-gradient(135deg, #d97706, #b45309); }
+    .boss-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .scroll-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .scroll-btn {
+      text-align: left;
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      border-radius: 11px;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.12s;
+    }
+    .scroll-btn:hover { border-color: var(--gold); background: var(--gold-bg); }
+    .scroll-btn .t { font-weight: 800; display: flex; justify-content: space-between; }
+    .scroll-btn .d { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .rank-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--card-sub);
+      font-size: 12.5px;
+    }
+    .rank-row.me {
+      background: #dff3e8;
+      border: 1px solid #8fd1ae;
+      font-weight: 700;
+    }
+    .loan-card { background: #fdf6ee; border-color: #f3dec6; }
+    .up-txt { color: var(--up); }
+    .down-txt { color: var(--down); }
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1f2937;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="toast" id="uiToast"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-avatar">⚔️</div>
+      <div>
+        <div class="brand-title">魔导 FX！勇者证券交易所</div>
+        <div class="brand-sub">奇幻生态事件K线 × 装备战力实时映射原型 (v0.1)</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="pill-btn" id="btnSpeedPause" onclick="setSpeed(0)">⏸ 暂停布局</button>
+      <button class="pill-btn active" id="btnSpeedNormal" onclick="setSpeed(1500)">▶ 1.5s/根</button>
+      <button class="pill-btn" id="btnSpeedFast" onclick="setSpeed(500)">⏩ 0.5s极速</button>
+      <button class="pill-btn" onclick="stepTick()">⏭ 单步K线</button>
+      <button class="pill-btn" id="btnColorMode" onclick="toggleColorMode()">🎨 绿涨红跌 (FX原版)</button>
+      <button class="pill-btn" onclick="resetGame()">🔄 重新开始</button>
+    </div>
+  </header>
+
+  <section class="account-banner">
+    <div class="account-inner">
+      <div class="stat-block">
+        <div class="label">我的勇者总权益 (净资产)</div>
+        <div class="val" id="uiTotalEquity">10,000.00 G</div>
+        <div class="sub" id="uiDayCounter">第 1 天 · 负债 0 G</div>
+      </div>
+      <div class="stat-block">
+        <div class="label">可用金币余额</div>
+        <div class="val" id="uiCash">10,000.00 G</div>
+        <div class="sub" id="uiUnrealized">持仓浮盈: 0.00 G</div>
+      </div>
+      <div class="stat-block">
+        <div class="label">⚔️ 实时勇者总战力</div>
+        <div class="val" id="uiCombatPower" style="color:#b45309;">100</div>
+        <div class="sub" id="uiPowerDetail">基础 100 + 装备市值加成 0</div>
+      </div>
+      <div class="stat-block">
+        <div class="label">🏆 王国战力天梯排名</div>
+        <div class="val" id="uiRank">#8 / 8</div>
+        <div class="sub" id="uiRankGap">距上一名还差 85 战力</div>
+      </div>
+    </div>
+  </section>
+
+  <main class="layout">
+    <!-- 左栏：复刻《FX 简单！》核心行情 + 保证金杠杆交易 + 持仓 + 周转小金库 -->
+    <div class="col">
+      <div class="card">
+        <div class="quote-top">
+          <div>
+            <div class="ticker-big">
+              <span id="uiStockCode">ANVL / GOLD</span>
+              <span class="badge" id="uiStockSector">军工锻造</span>
+              <span class="badge gold" id="uiStockStatus" style="display:none;">停牌锁价中</span>
+            </div>
+            <div style="font-size:13px;color:var(--muted);margin-top:2px;" id="uiStockName">铁砧矮人重工 · 宗师玄铁重剑制造商</div>
+          </div>
+          <div class="price-big">
+            <div class="num" id="uiStockPrice">50.00</div>
+            <div class="chg" id="uiStockChange">+0.00%</div>
+          </div>
+        </div>
+
+        <div class="ticker-strip" id="uiTickerStrip"></div>
+
+        <div class="selector-row">
+          <select class="stock-select" id="stockSelect" onchange="selectStock(this.value)"></select>
+          <span style="font-size:11.5px;color:var(--muted);" id="uiUpdateHint">每 1.5 秒更新一根K线 · 20根=1天</span>
+        </div>
+
+        <div class="chart-box">
+          <canvas id="klineCanvas"></canvas>
+          <div class="chart-foot">
+            <span>← 过去 (虚线为最新现价，圆点为事件冲击)</span>
+            <span id="uiCandleAmplitude">本根振幅: 0.00%</span>
+            <span>现在 →</span>
+          </div>
+        </div>
+
+        <div class="news-bar">
+          <span class="news-tag" id="uiNewsTag">快讯</span>
+          <div id="uiNewsText" style="flex:1;font-weight:600;">皇家魔导交易所开盘！留意酒馆侦察风声提前做多或做空……</div>
+        </div>
+
+        <div class="trait-hint" id="uiTraitHint"></div>
+      </div>
+
+      <!-- 保证金与杠杆开仓卡 -->
+      <div class="card">
+        <div class="trade-grid">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+              <span>投入保证金</span>
+              <span style="color:var(--muted);">GOLD</span>
+            </div>
+            <div class="margin-box">
+              <span style="font-weight:800;color:var(--muted);">G</span>
+              <input type="number" id="inputMargin" value="1000" min="50" step="100" oninput="updateTradePreview()" />
+              <button class="mini-chip" onclick="setQuickMargin(0.25)">25%</button>
+              <button class="mini-chip" onclick="setQuickMargin(1.0)">MAX</button>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+              <span>魔导杠杆倍数</span>
+              <span class="up-txt" style="font-size:16px;font-weight:900;" id="uiLeverageVal">10×</span>
+            </div>
+            <input type="range" id="inputLeverage" min="1" max="50" value="10" oninput="updateTradePreview()" />
+            <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);">
+              <span>1× 稳健</span><span>10×</span><span>25×</span><span>50× 赌狗</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-strip">
+          <div>
+            <div class="k">名义仓位</div>
+            <div class="v" id="uiNotional">10,000 G</div>
+          </div>
+          <div>
+            <div class="k">开仓手续费</div>
+            <div class="v" id="uiFee">5.00 G</div>
+          </div>
+          <div>
+            <div class="k">约可承受反向波动</div>
+            <div class="v" id="uiLiqBuffer">9.00%</div>
+          </div>
+        </div>
+
+        <div class="btn-pair">
+          <button class="trade-btn long" onclick="openPosition('LONG')">↗ 做多 / 买入</button>
+          <button class="trade-btn short" onclick="openPosition('SHORT')">↘ 做空 / 卖出</button>
+        </div>
+      </div>
+
+      <!-- 持仓列表 -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">持仓账本 <span class="badge" id="uiPosCount">0</span></div>
+          <button class="pill-btn" onclick="closeAllPositions()" style="font-size:11px;">一键全平</button>
+        </div>
+        <div class="pos-list" id="uiPosList">
+          <div style="text-align:center;color:var(--muted);font-size:12.5px;padding:14px 0;">暂无持仓，选一家奇幻企业做多或做空吧</div>
+        </div>
+      </div>
+
+      <!-- 周转小金库 -->
+      <div class="card loan-card">
+        <div class="card-header">
+          <div>
+            <div style="font-size:10px;font-weight:800;color:#b45309;letter-spacing:0.8px;">EMERGENCY GUILD FUND</div>
+            <div class="card-title">地精周转小金库 ♡</div>
+          </div>
+          <span class="badge gold" id="uiLoanBadge">当前借款: 0 G</span>
+        </div>
+        <p style="font-size:12px;color:#6b5b4b;margin-bottom:10px;">
+          最多借 200,000 G。日利率按金额分级：≤10,000 为 0.05%，≤50,000 为 0.1%，以上为 0.2%。每 20 根K线（30秒）自动计息一天。
+        </p>
+        <div class="btn-pair">
+          <button class="pill-btn" style="padding:9px;background:#f7dcc0;border-color:#eab985;font-weight:800;" onclick="borrowMoney()">💰 申请贷款 (+5,000 G)</button>
+          <button class="pill-btn" style="padding:9px;background:#fff;font-weight:800;" onclick="repayMoney()">🧾 偿还贷款 (-5,000 G)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右栏：奇幻核心差异化 —— 拦路 Boss 讨伐/养寇抉择 + 装备铺战力绑定 + 商战卷轴 + 战力天梯榜 -->
+    <div class="col">
+      <!-- Boss 讨伐因果博弈 -->
+      <div class="boss-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="badge gold" id="uiBossStage">主线拦路 BOSS · 第 1 幕</span>
+          <span style="font-size:12px;color:#fbbf24;font-weight:700;" id="uiBossReq">斩杀门槛: 220 战力</span>
+        </div>
+        <div style="font-size:18px;font-weight:900;margin-top:6px;" id="uiBossName">🔥 熔岩炎魔领主·巴洛格</div>
+        <div class="sub" id="uiBossDesc">
+          正霸占【红龙秘银矿山】！导致矿业股低迷、全城疯抢【翠风药业】冰抗药水。<br>
+          💡 <b>内幕套利提示</b>：进房斩杀前若先<b>做空 ELIX</b>、<b>抄底做多 MINE 与 ANVL</b>，砍死 Boss 瞬间空单暴赚 + 矿业武器原地起飞！
+        </div>
+        <div class="boss-actions">
+          <button class="boss-btn slay" id="btnSlayBoss" onclick="handleBoss('SLAY')">⚔️ 进军斩杀 Boss</button>
+          <button class="boss-btn milk" id="btnMilkBoss" onclick="handleBoss('MILK')">🤝 故意放水养寇 (+封口费)</button>
+        </div>
+      </div>
+
+      <!-- 勇者装备栏 & 店铺购装 -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🛡️ 勇者厂牌装备栏 <span class="badge up">股价&持仓实时映射属性</span></div>
+        </div>
+        <div class="equip-slots" id="uiEquipSlots"></div>
+        <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:12.5px;" id="uiShopPreview"></div>
+          <button class="pill-btn active" id="btnBuyEquip" onclick="buyCurrentStockEquip()">🛒 购入并穿戴该厂牌装备</button>
+        </div>
+      </div>
+
+      <!-- 商战控盘卷轴（方案3融合） -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📜 魔导商战控盘卷轴 <span class="badge">对当前选中企业生效</span></div>
+        </div>
+        <div class="scroll-grid">
+          <button class="scroll-btn" onclick="useScroll('PUMP')">
+            <div class="t"><span>📣 伪造皇家采购令</span><span class="gold" style="color:var(--gold);">350 G</span></div>
+            <div class="d">强行拉升选中股 +18%~+25%，瞬间拔高同厂装备战力</div>
+          </button>
+          <button class="scroll-btn" onclick="useScroll('DUMP')">
+            <div class="t"><span>🗞️ 曝偷工减料黑料</span><span style="color:var(--gold);">350 G</span></div>
+            <div class="d">恐慌砸盘选中股 -18%~-24%，做空收割或削废榜上宿敌</div>
+          </button>
+          <button class="scroll-btn" onclick="useScroll('AMP')">
+            <div class="t"><span>⚡ 车间魔力超载符</span><span style="color:var(--gold);">220 G</span></div>
+            <div class="d">选中股接下来 5 根K线振幅翻3倍（地精火炮暴击拉满）</div>
+          </button>
+          <button class="scroll-btn" onclick="useScroll('HALT')">
+            <div class="t"><span>🔒 交易所线路检修</span><span style="color:var(--gold);">260 G</span></div>
+            <div class="d">停牌冻结选中股现价 6 根K线，锁住巅峰战力安心打Boss</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 王国战力天梯榜 -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🏆 王国勇者战力天梯榜 <span class="badge">NPC持仓同步涨跌</span></div>
+        </div>
+        <div class="rank-list" id="uiLeaderboard"></div>
+      </div>
+
+      <!-- 最近事件与结算日志 -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📋 交易所快讯与战报记录</div>
+        </div>
+        <div class="log-list" id="uiLogs" style="max-height:190px;overflow-y:auto;font-size:12px;"></div>
+      </div>
+    </div>
+  </main>
+
+<script>
+const COMPANIES = [
+  { code: 'ANVL', name: '铁砧矮人重工', sector: '军工锻造', initPrice: 50.0, vol: 0.022, slot: 'weapon', equipName: '宗师玄铁重剑', basePower: 95, baseCost: 600, trait: '【蓝筹工匠】稳健抗跌；每持有多单或穿戴满1天额外+3%稳固战力' },
+  { code: 'ELIX', name: '翠风精灵药业', sector: '魔药医疗', initPrice: 42.0, vol: 0.032, slot: 'relic', equipName: '永恒生机圣杯', basePower: 80, baseCost: 500, trait: '【灾厄避险】魔物灾厄期间暴涨；灾厄Boss被斩杀后需求骤降' },
+  { code: 'BOOM', name: '地精爆裂火药', sector: '军工锻造', initPrice: 28.0, vol: 0.068, slot: 'weapon', equipName: '轮转魔导火炮', basePower: 88, baseCost: 480, trait: '【妖股振幅】不看涨跌！当前K线振幅每1%额外提供+6战力暴击' },
+  { code: 'ARCN', name: '星辰奥术尖塔', sector: '魔导科技', initPrice: 65.0, vol: 0.036, slot: 'weapon', equipName: '星界聚能法杖', basePower: 110, baseCost: 820, trait: '【突破成长】股价创近25根K线新高时激活“奥术超载”战力×1.3' },
+  { code: 'GOBX', name: '哥布林地下速运', sector: '冒险基建', initPrice: 18.0, vol: 0.038, slot: 'armor', equipName: '神行跑腿战靴', basePower: 72, baseCost: 380, trait: '【商路景气】剿灭盗贼、迷宫畅通时大涨；封路天灾时大跌' },
+  { code: 'CROW', name: '黑鸦暗影商会', sector: '地下灰产', initPrice: 32.0, vol: 0.042, slot: 'relic', equipName: '背刺者毒牙徽章', basePower: 85, baseCost: 520, trait: '【空头共鸣】治安越乱越涨；你账户内所有做空浮盈额外转化为穿透战力！' },
+  { code: 'HOLY', name: '圣光大教堂实业', sector: '信仰神圣', initPrice: 48.0, vol: 0.040, slot: 'weapon', equipName: '镀金裁决圣剑', basePower: 100, baseCost: 680, trait: '【狂热概念】亡灵天灾时疯涨；巫妖王被灭或教会丑闻时雪崩' },
+  { code: 'CHIM', name: '深渊奇美拉生科', sector: '魔药医疗', initPrice: 36.0, vol: 0.058, slot: 'armor', equipName: '暴食魔龙殖装甲', basePower: 92, baseCost: 580, trait: '【基因赌狗】临床突破暴涨、实验体越狱闪崩，涨跌战力弹性放大1.5倍' },
+  { code: 'RUST', name: '老王新手铁铺', sector: '军工锻造', initPrice: 3.5, vol: 0.055, slot: 'weapon', equipName: '生锈的传家铁剑', basePower: 55, baseCost: 180, trait: '【草根仙股】股价翻倍进化【草根弑神剑】(+120战力)！跌破1.8G触发破釜沉舟' },
+  { code: 'MINE', name: '红龙秘银矿业', sector: '资源矿产', initPrice: 25.0, vol: 0.038, slot: 'armor', equipName: '重装碎岩板甲', basePower: 86, baseCost: 460, trait: '【上游母矿】炎魔封山时低迷，一旦勇者收复矿山立即井喷拉升' }
+];
+
+const ECO_EVENTS = [
+  { rumor: '侦察兵急报：红龙矿坑温度骤升，炎魔眷属正在集结封山…', news: '炎魔霸占红龙矿山！黑铁断供，全城疯抢精灵冰抗药剂！', impacts: { MINE: -0.17, ANVL: -0.08, ELIX: 0.16 } },
+  { rumor: '守墓人线报：腐烂沼泽浓雾翻涌，似有亡灵骨笛声传出…', news: '亡灵天灾逼近外城！大教堂连夜加印赎罪券被抢购一空！', impacts: { HOLY: 0.21, ELIX: 0.10, GOBX: -0.14 } },
+  { rumor: '商队耳语：迷宫三层出现大批哥布林路障，护镖费水涨船高…', news: '哥布林劫掠团封锁商道！速运马车被劫，暗影黑市悬赏激增！', impacts: { GOBX: -0.19, CROW: 0.15, BOOM: 0.09 } },
+  { rumor: '猎人公会风声：深渊魔龙进入十年一遇蜕皮期…', news: '大批高活性魔龙鳞流入市场！奇美拉生科与奥术塔联合攻关！', impacts: { CHIM: 0.19, ARCN: 0.11 } },
+  { rumor: '占星塔预警：极北寒霜女妖正在南下，港口水面开始结冰…', news: '寒霜女妖冰封王都水路！物流停摆，抗寒药剂与恒温阵热销！', impacts: { ELIX: 0.14, ARCN: 0.12, GOBX: -0.13 } },
+  { rumor: '矿工酒后吐真言：三号矿井深处挖出了发紫光的伴生矿石…', news: '红龙矿脉涌出高纯伴生魔晶！矿业与奥术科技双双迎重磅利好！', impacts: { MINE: 0.18, ARCN: 0.15 } },
+  { rumor: '矮人区异动：地下熔炉似乎混进了不明噬铁甲虫卵…', news: '噬铁虫群入侵矮人精炼厂停炉！散户冒险者排队抢购老王铁剑替代！', impacts: { ANVL: -0.17, RUST: 0.24 } },
+  { rumor: '小报狗仔预告：今晚将曝光某位圣光大主教的留影石照片…', news: '大主教夜会魅魔刷公款水晶卡被实锤！信徒抛售赎罪券！', impacts: { HOLY: -0.22, CROW: 0.16 } },
+  { rumor: '市政厅烦恼：春季暖湿气流导致下水道史莱姆疯狂分裂…', news: '史莱姆泛滥成灾！公会下发十万份新手讨伐令，老王铁剑卖断货！', impacts: { RUST: 0.25, GOBX: 0.11 } },
+  { rumor: '地精工业区浓烟滚滚：厂长好像又在火药桶旁边抽烟了…', news: '地精火药三厂连环爆炸！股价巨震闪崩，但残骸炸出新火药配方？', impacts: { BOOM: -0.21 } },
+  { rumor: '地精实验室传出狂笑：某项违反物理法则的连发武器测试成功…', news: '半自动魔导加特林问世！各国领主连夜提麻袋现金抢购地精军火！', impacts: { BOOM: 0.28 } },
+  { rumor: '北境斥候快马入城：兽人汗国在边境竖起了百面战旗…', news: '王国军务部拉响三级战备扩军令！军工锻造与火药全线暴涨！', impacts: { ANVL: 0.16, BOOM: 0.17, MINE: 0.11 } },
+  { rumor: '贫民窟深夜巨响：奇美拉研究所的铁笼似乎被撞弯了…', news: '奇美拉3号缝合兽越狱伤人！证监会进驻彻查，生科股闪崩！', impacts: { CHIM: -0.23, HOLY: 0.09 } },
+  { rumor: '迷宫探险团急电：第七层石门后发现了初代魔导王遗迹…', news: '古代魔导构装蓝图出土！星辰奥术尖塔召开新品发布会大涨！', impacts: { ARCN: 0.21, GOBX: 0.10 } },
+  { rumor: '皇家魔导央行闭门会议：拟向市场注入低息金币流动性…', news: '魔导央行宣布降准放水！热钱涌入交易所，全板块迎来普涨！', impacts: { ANVL: 0.08, ELIX: 0.07, BOOM: 0.11, ARCN: 0.10, MINE: 0.09, RUST: 0.13 } },
+  { rumor: '翡翠森林使者面色凝重：今年月光草遭遇罕见枯萎虫害…', news: '核心炼金药材减产四成！精灵药业与奇美拉生科双双承压下跌！', impacts: { ELIX: -0.16, CHIM: -0.11 } }
+];
+
+const BOSSES = [
+  {
+    name: '🔥 熔岩炎魔领主·巴洛格',
+    stage: '主线拦路 BOSS · 第 1 幕',
+    slayReq: 210, milkReq: 140, reward: 900, bribe: 300,
+    desc: '正霸占【红龙秘银矿山】！导致矿业股低迷、全城疯抢【翠风药业】冰抗药水。<br>💡 <b>套利秘籍</b>：进房斩杀前先<b>高倍做空 ELIX</b>、<b>做多抄底 MINE 与 ANVL</b>，砍死 Boss 瞬间空单暴赚 + 矿业神装起飞！',
+    slayNews: '⚔️【勇者捷报】炎魔领主伏诛！红龙矿脉全面复工井喷，火抗药水恐慌需求瞬间崩盘！',
+    slayImpacts: { MINE: 0.28, ANVL: 0.18, ELIX: -0.23 },
+    milkNews: '🤝【养寇黑幕】勇者宣称“炎魔魔焰滔天暂且撤退”（私收炎魔封口费300G），全城恐慌抢购药水延续！',
+    milkImpacts: { ELIX: 0.17, MINE: -0.14 }
+  },
+  {
+    name: '💀 腐烂沼泽巫妖王·克尔苏斯',
+    stage: '主线拦路 BOSS · 第 2 幕',
+    slayReq: 330, milkReq: 220, reward: 1600, bribe: 450,
+    desc: '亡灵大军围困外城商路！【圣光实业】靠卖赎罪券股价高企，【哥布林速运】惨遭封锁。<br>💡 <b>套利秘籍</b>：净化巫妖王前记得先<b>做空 HOLY</b>、提前换上并<b>做多 GOBX / RUST</b>！',
+    slayNews: '⚔️【勇者捷报】巫妖王彻底净化！商路重开速运暴涨，大教堂百万张赎罪券瞬间滞销雪崩！',
+    slayImpacts: { HOLY: -0.26, GOBX: 0.26, RUST: 0.15 },
+    milkNews: '🤝【养寇黑幕】勇者与巫妖王签下“每周五攻城演戏协议”（收教会感谢金450G），赎罪券继续疯卖！',
+    milkImpacts: { HOLY: 0.20, ELIX: 0.10, GOBX: -0.13 }
+  },
+  {
+    name: '💣 迷宫山贼大头目·独眼库克',
+    stage: '主线拦路 BOSS · 第 3 幕',
+    slayReq: 470, milkReq: 310, reward: 2600, bribe: 650,
+    desc: '盘踞地下城交通咽喉收买路财，【黑鸦暗影商会】悬赏业务火爆，正道物流苦不堪言。<br>💡 <b>套利秘籍</b>：剿匪将重创地下黑市 `CROW` 并引爆 `GOBX`；若暗中卖火药养寇则利好 `BOOM` + `CROW`！',
+    slayNews: '⚔️【勇者捷报】山贼王老巢覆灭！地下城实现次日达包邮，暗影黑市悬赏业务暴跌！',
+    slayImpacts: { GOBX: 0.28, CROW: -0.22, ANVL: 0.10 },
+    milkNews: '🤝【养寇黑幕】勇者暗中倒卖军火资助山贼扩编（分赃650G），黑市护镖与火药订单暴增！',
+    milkImpacts: { BOOM: 0.19, CROW: 0.17, GOBX: -0.18 }
+  },
+  {
+    name: '🧬 暴走奇美拉母体·零号实验兽',
+    stage: '终局财阀黑幕 BOSS · 第 4 幕',
+    slayReq: 640, milkReq: 480, reward: 4500, bribe: 1200,
+    desc: '【深渊生科】失控的终极魔物殖装母体！当众斩杀曝光其违禁烙印将引爆生科股退市级崩盘；若秘密活捉送回实验室则将助推其垄断封神！',
+    slayNews: '⚔️【惊天曝光】勇者当众斩碎奇美拉母体揭露人体禁咒黑幕！深渊生科股价雪崩，圣光裁决大涨！',
+    slayImpacts: { CHIM: -0.32, HOLY: 0.18, RUST: 0.20 },
+    milkNews: '🤝【财阀共谋】勇者秘密活捉母体押回实验室（收封口巨款1200G）！二代龙血殖装宣布量产暴涨！',
+    milkImpacts: { CHIM: 0.32, ARCN: 0.12 }
+  }
+];
+
+const NPCS = [
+  { name: '圣殿骑士·亚瑟', fav: 'HOLY', sub: 'ANVL', basePower: 260, dir: 1, desc: '重仓圣光&矮人蓝筹' },
+  { name: '奥术首席·梅林', fav: 'ARCN', sub: 'MINE', basePower: 235, dir: 1, desc: '满仓奥术科技龙头' },
+  { name: '爆破疯狗·吉格斯', fav: 'BOOM', sub: 'CHIM', basePower: 195, dir: 1, desc: '25x杠杆梭哈火药' },
+  { name: '暗影寡妇·薇恩', fav: 'CROW', sub: 'ELIX', basePower: 185, dir: -1, desc: '专职做空发国难财' },
+  { name: '药剂贵族·温蒂', fav: 'ELIX', sub: 'CHIM', basePower: 168, dir: 1, desc: '囤积灾厄医疗板块' },
+  { name: '跑腿快剑·杰克', fav: 'GOBX', sub: 'MINE', basePower: 145, dir: 1, desc: '基建矿业周期猎手' },
+  { name: '散户之王·阿强', fav: 'RUST', sub: 'BOOM', basePower: 118, dir: 1, desc: '满仓老王铁铺盼十倍' }
+];
+
+let state = {};
+let timerId = null;
+let tickInterval = 1500;
+let cnColorMode = false;
+let toastTimer = null;
+
+function showToast(msg) {
+  const el = document.getElementById('uiToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function initState() {
+  const stocks = {};
+  COMPANIES.forEach(c => {
+    stocks[c.code] = {
+      ...c,
+      price: c.initPrice,
+      prevClose: c.initPrice,
+      momentum: 0,
+      volBoost: 0,
+      haltTicks: 0,
+      candles: []
+    };
+    let p = c.initPrice * (0.92 + Math.random() * 0.16);
+    for (let i = 0; i < 48; i++) {
+      const open = p;
+      const delta = (Math.random() - 0.495) * c.vol * 1.5;
+      const close = Math.max(0.6, +(open * (1 + delta)).toFixed(2));
+      const wig = open * c.vol * (0.4 + Math.random() * 0.8);
+      const high = +Math.max(open, close, Math.max(open, close) + wig * Math.random()).toFixed(2);
+      const low = +Math.max(0.5, Math.min(open, close) - wig * Math.random()).toFixed(2);
+      stocks[c.code].candles.push({ open, high, low, close, event: null });
+      p = close;
+    }
+    stocks[c.code].price = p;
+    stocks[c.code].prevClose = stocks[c.code].candles[46].close;
+  });
+
+  state = {
+    cash: 10000,
+    loan: 0,
+    tickCount: 0,
+    day: 1,
+    selected: 'ANVL',
+    stocks,
+    positions: [],
+    equips: { weapon: null, armor: null, relic: null },
+    bossIdx: 0,
+    queuedEvent: null,
+    queueCountdown: 4,
+    logs: []
+  };
+  addLog('🏛️ 欢迎来到皇家魔导证券交易所！初始资金 10,000 G，试着根据风声做多/做空并购入厂牌武器吧！');
+}
+
+function populateSelectors() {
+  const sel = document.getElementById('stockSelect');
+  sel.innerHTML = COMPANIES.map(c =>
+    `<option value="${c.code}">${c.code}/GOLD · ${c.name} (${c.sector} | 代表装:${c.equipName})</option>`
+  ).join('');
+  sel.value = state.selected;
+}
+
+function stepTick() {
+  state.tickCount++;
+  if (state.tickCount % 20 === 0) {
+    state.day++;
+    processDailySettlement();
+  }
+
+  // Event scheduling: Rumor -> 3 ticks later -> Impact
+  let triggeredEvent = null;
+  state.queueCountdown--;
+  if (state.queueCountdown <= 0) {
+    if (!state.queuedEvent) {
+      const ev = ECO_EVENTS[Math.floor(Math.random() * ECO_EVENTS.length)];
+      state.queuedEvent = ev;
+      state.queueCountdown = 3;
+      setNews('侦察风声', ev.rumor, 'rumor');
+      addLog(`🕵️ [风声预告] ${ev.rumor}`);
+    } else {
+      triggeredEvent = state.queuedEvent;
+      state.queuedEvent = null;
+      state.queueCountdown = 5 + Math.floor(Math.random() * 4);
+      setNews('重磅快讯', triggeredEvent.news, 'shock');
+      addLog(`⚡ [市场冲击] ${triggeredEvent.news}`);
+    }
+  }
+
+  // Evolve each stock candle
+  COMPANIES.forEach(c => {
+    const st = state.stocks[c.code];
+    const open = st.price;
+
+    if (st.haltTicks > 0) {
+      st.haltTicks--;
+      st.candles.push({ open, high: open, low: open, close: open, event: '停牌' });
+      if (st.candles.length > 56) st.candles.shift();
+      return;
+    }
+
+    let eventJump = 0;
+    let eventLabel = null;
+    if (triggeredEvent && triggeredEvent.impacts[c.code]) {
+      const imp = triggeredEvent.impacts[c.code];
+      eventJump = imp * 0.58;
+      st.momentum += imp * 0.42;
+      eventLabel = imp > 0 ? '利好' : '利空';
+    }
+
+    const ampMult = st.volBoost > 0 ? 2.8 : 1.0;
+    if (st.volBoost > 0) st.volBoost--;
+
+    // Gentle mean reversion so stocks don't drift to infinity or 0 without reason
+    const ratio = open / c.initPrice;
+    const meanRev = ratio > 3.2 ? -0.008 : (ratio < 0.35 ? 0.009 : 0);
+    const noise = (Math.random() - 0.495) * c.vol * 1.45 * ampMult;
+    const pct = eventJump + st.momentum * 0.55 + noise + meanRev;
+    st.momentum *= 0.58;
+
+    const close = Math.max(0.55, +(open * (1 + pct)).toFixed(2));
+    const wickScale = open * c.vol * ampMult * (0.45 + Math.random() * 0.95);
+    const high = +Math.max(open, close, Math.max(open, close) + wickScale * Math.random()).toFixed(2);
+    const low = +Math.max(0.50, Math.min(open, close) - wickScale * Math.random()).toFixed(2);
+
+    st.prevClose = open;
+    st.price = close;
+    st.candles.push({ open, high, low, close, event: eventLabel });
+    if (st.candles.length > 56) st.candles.shift();
+  });
+
+  checkLiquidations();
+  renderAll();
+}
+
+function applyImmediateShock(impacts, tagText) {
+  Object.entries(impacts).forEach(([code, imp]) => {
+    const st = state.stocks[code];
+    if (!st || st.haltTicks > 0) return;
+    const open = st.price;
+    const close = Math.max(0.55, +(open * (1 + imp * 0.72)).toFixed(2));
+    st.momentum += imp * 0.32;
+    const high = +Math.max(open, close, Math.max(open, close) * 1.015).toFixed(2);
+    const low = +Math.max(0.50, Math.min(open, close) * 0.985).toFixed(2);
+    st.prevClose = open;
+    st.price = close;
+    st.candles.push({ open, high, low, close, event: tagText || (imp > 0 ? '暴涨' : '暴跌') });
+    if (st.candles.length > 56) st.candles.shift();
+  });
+  checkLiquidations();
+  renderAll();
+}
+
+function processDailySettlement() {
+  if (state.loan > 0) {
+    const rate = state.loan <= 10000 ? 0.0005 : (state.loan <= 50000 ? 0.001 : 0.002);
+    const interest = +(state.loan * rate).toFixed(2);
+    state.cash -= interest;
+    addLog(`🧾 第 ${state.day} 天日结：地精小金库扣除贷款利息 ${interest} G`);
+  }
+  Object.values(state.equips).forEach(eq => {
+    if (eq && eq.code === 'ANVL') eq.holdDays = (eq.holdDays || 0) + 1;
+  });
+}
+
+function getPosPnL(pos) {
+  const cur = state.stocks[pos.code].price;
+  const diffPct = pos.dir === 'LONG'
+    ? (cur - pos.entry) / pos.entry
+    : (pos.entry - cur) / pos.entry;
+  return pos.notional * diffPct;
+}
+
+function checkLiquidations() {
+  const survivors = [];
+  state.positions.forEach(pos => {
+    const pnl = getPosPnL(pos);
+    if (pnl <= -pos.margin * 0.9) {
+      addLog(`💥【强制爆仓】你的 ${pos.code} ${pos.leverage}× ${pos.dir === 'LONG' ? '多单' : '空单'} 亏损超90%，保证金 ${pos.margin.toFixed(0)}G 灰飞烟灭！`);
+      setNews('爆仓警报', `${pos.code} 剧烈波动触发强制平仓！高倍杠杆勇者天台排队！`, 'shock');
+    } else {
+      survivors.push(pos);
+    }
+  });
+  state.positions = survivors;
+}
+
+function openPosition(dir) {
+  const margin = parseFloat(document.getElementById('inputMargin').value) || 0;
+  const leverage = parseInt(document.getElementById('inputLeverage').value, 10) || 1;
+  if (margin < 10) return showToast('最低投入保证金为 10 G');
+  const notional = margin * leverage;
+  const fee = +(notional * 0.0005).toFixed(2);
+  if (margin + fee > state.cash) return showToast('可用金币不足！可调低保证金或前往【地精周转小金库】贷款');
+
+  const st = state.stocks[state.selected];
+  state.cash -= (margin + fee);
+  state.positions.unshift({
+    id: Date.now() + Math.random(),
+    code: st.code,
+    name: st.name,
+    dir,
+    margin,
+    leverage,
+    notional,
+    entry: st.price
+  });
+  addLog(`${dir === 'LONG' ? '📈 开多' : '📉 开空'} ${st.code} (${st.name}) | 保证金 ${margin}G × ${leverage}倍 @ ${st.price.toFixed(2)}`);
+  renderAll();
+}
+
+function closePosition(id) {
+  const idx = state.positions.findIndex(p => p.id === id);
+  if (idx === -1) return;
+  const pos = state.positions[idx];
+  const pnl = getPosPnL(pos);
+  const ret = Math.max(0, pos.margin + pnl);
+  state.cash += ret;
+  state.positions.splice(idx, 1);
+  addLog(`💰 平仓结算 ${pos.code} ${pos.dir === 'LONG' ? '多单' : '空单'}：盈亏 ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} G`);
+  renderAll();
+}
+
+function closeAllPositions() {
+  if (!state.positions.length) return;
+  [...state.positions].forEach(p => closePosition(p.id));
+}
+
+function buyCurrentStockEquip() {
+  const st = state.stocks[state.selected];
+  const dynamicCost = Math.max(60, Math.round(st.baseCost * (st.price / st.initPrice)));
+  if (state.cash < dynamicCost) return showToast(`购买【${st.equipName}】需要 ${dynamicCost} G，当前金币不足！`);
+  state.cash -= dynamicCost;
+  state.equips[st.slot] = {
+    code: st.code,
+    equipName: st.equipName,
+    slot: st.slot,
+    basePower: st.basePower,
+    buyPrice: st.price,
+    holdDays: 0
+  };
+  showToast(`🗡️ 已穿戴《${st.equipName}》！店铺涨跌实时改变战力`);
+  addLog(`🗡️ 购入并穿戴【${st.name}·${st.equipName}】（购入锚定股价 ${st.price.toFixed(2)} G）！店铺涨跌将实时改变你的战力！`);
+  renderAll();
+}
+
+function calcEquipPower(eq) {
+  if (!eq) return { total: 0, detail: '' };
+  const st = state.stocks[eq.code];
+  const lastCandle = st.candles[st.candles.length - 1];
+  let ratio = st.price / eq.buyPrice;
+  if (eq.code === 'CHIM') {
+    ratio = 1 + (ratio - 1) * 1.5;
+  }
+  ratio = Math.max(0.25, Math.min(4.5, ratio));
+  let pwr = eq.basePower * ratio;
+  let tag = `店价映射×${ratio.toFixed(2)}`;
+
+  // Shareholder resonance: holding profitable positions in same company boosts weapon!
+  let samePosProfit = 0;
+  let totalShortProfit = 0;
+  state.positions.forEach(pos => {
+    const pnl = getPosPnL(pos);
+    if (pos.code === eq.code && pnl > 0) samePosProfit += pnl;
+    if (pos.dir === 'SHORT' && pnl > 0) totalShortProfit += pnl;
+  });
+  if (samePosProfit > 0) {
+    const boost = Math.min(180, Math.sqrt(samePosProfit) * 1.4);
+    pwr += boost;
+    tag += ` +股东浮盈共鸣${ Math.round(boost) }`;
+  }
+
+  // Special company traits
+  if (eq.code === 'ANVL' && eq.holdDays > 0) {
+    const bonus = Math.min(0.30, eq.holdDays * 0.03);
+    pwr *= (1 + bonus);
+    tag += ` +蓝筹长持${Math.round(bonus*100)}%`;
+  } else if (eq.code === 'BOOM' && lastCandle) {
+    const ampPct = ((lastCandle.high - lastCandle.low) / lastCandle.open) * 100;
+    const ampBonus = Math.round(ampPct * 6);
+    pwr += ampBonus;
+    tag += ` +振幅暴击${ampBonus}`;
+  } else if (eq.code === 'ARCN') {
+    const recentMax = Math.max(...st.candles.slice(-25).map(c => c.high));
+    if (st.price >= recentMax * 0.99) {
+      pwr *= 1.3;
+      tag += ` +破新高超载×1.3`;
+    }
+  } else if (eq.code === 'CROW' && totalShortProfit > 0) {
+    const shortBonus = Math.min(200, Math.sqrt(totalShortProfit) * 1.8);
+    pwr += shortBonus;
+    tag += ` +空头背刺${Math.round(shortBonus)}`;
+  } else if (eq.code === 'RUST') {
+    if (st.price >= eq.buyPrice * 1.8) {
+      pwr += 120;
+      tag = `✨草根弑神剑觉醒(+120)`;
+    } else if (st.price <= 1.8) {
+      pwr += 75;
+      tag = `🩸退市破釜沉舟(+75)`;
+    }
+  }
+
+  return { total: Math.round(pwr), detail: tag };
+}
+
+function getHeroCombatPower() {
+  let equipSum = 0;
+  Object.values(state.equips).forEach(eq => {
+    if (eq) equipSum += calcEquipPower(eq).total;
+  });
+  return { base: 100, equip: equipSum, total: 100 + equipSum };
+}
+
+function handleBoss(mode) {
+  const boss = BOSSES[state.bossIdx % BOSSES.length];
+  const heroPwr = getHeroCombatPower().total;
+  if (mode === 'SLAY') {
+    if (heroPwr < boss.slayReq) {
+      return showToast(`战力不足！斩杀需 ${boss.slayReq} 战力（当前 ${heroPwr}），快去购装或拉盘！`);
+    }
+    state.cash += boss.reward;
+    setNews('BOSS 讨伐捷报', boss.slayNews, 'shock');
+    addLog(`${boss.slayNews}（获得讨伐赏金 +${boss.reward} G）`);
+    showToast(`⚔️ 斩杀成功！赏金 +${boss.reward}G，产业链股价剧变！`);
+    applyImmediateShock(boss.slayImpacts, '讨伐');
+    state.bossIdx++;
+  } else {
+    if (heroPwr < boss.milkReq) {
+      return showToast(`演戏也打不过！至少需 ${boss.milkReq} 战力才能全身而退谈条件`);
+    }
+    state.cash += boss.bribe;
+    setNews('地下黑幕风波', boss.milkNews, 'rumor');
+    addLog(boss.milkNews);
+    showToast(`🤝 放水养寇成功！私收封口费 +${boss.bribe}G`);
+    applyImmediateShock(boss.milkImpacts, '养寇');
+  }
+  renderAll();
+}
+
+function useScroll(type) {
+  const costs = { PUMP: 350, DUMP: 350, AMP: 220, HALT: 260 };
+  const cost = costs[type];
+  if (state.cash < cost) return showToast(`金币不足（需 ${cost} G）！`);
+  const st = state.stocks[state.selected];
+  state.cash -= cost;
+
+  if (type === 'PUMP') {
+    const imp = 0.18 + Math.random() * 0.07;
+    setNews('皇家大单利好', `突发！王室军需处向【${st.name}】下达紧急采购令，买盘汹涌拉升！`, 'shock');
+    addLog(`📜 你对 ${st.code} 使用【伪造皇家采购令】，股价暴力拉升！`);
+    showToast(`📣 ${st.code} 暴力拉升！`);
+    applyImmediateShock({ [st.code]: imp }, '拉盘');
+  } else if (type === 'DUMP') {
+    const imp = -(0.18 + Math.random() * 0.06);
+    setNews('造假丑闻曝光', `惊爆！【${st.name}】被匿名举报账目造假与劣质掺假，恐慌抛盘涌出！`, 'shock');
+    addLog(`🗞️ 你对 ${st.code} 抛出【偷工减料黑料】，股价恐慌闪崩！`);
+    showToast(`🗞️ ${st.code} 恐慌闪崩！`);
+    applyImmediateShock({ [st.code]: imp }, '砸盘');
+  } else if (type === 'AMP') {
+    st.volBoost = 5;
+    setNews('魔力超载异动', `【${st.name}】车间开启三倍超负荷运转，短期K线振幅急剧放大！`, 'rumor');
+    addLog(`⚡ 你对 ${st.code} 贴出【魔力超载符】，接下来5根K线振幅翻3倍！`);
+    showToast(`⚡ ${st.code} 接下来5根K线振幅翻3倍！`);
+    renderAll();
+  } else if (type === 'HALT') {
+    st.haltTicks = 6;
+    setNews('临时停牌公告', `魔导水晶线路检修，【${st.name}】临时停牌锁价 6 个时段！`, 'rumor');
+    addLog(`🔒 你冻结了 ${st.code} 的当前价格与装备加成（持续6根K线）！`);
+    showToast(`🔒 ${st.code} 已停牌锁价 6 根K线！`);
+    renderAll();
+  }
+}
+
+function borrowMoney() {
+  if (state.loan + 5000 > 200000) return showToast('已达地精金库授信上限 200,000 G！');
+  state.loan += 5000;
+  state.cash += 5000;
+  addLog(`💰 向地精周转小金库借款 +5,000 G（累计负债 ${state.loan} G）`);
+  renderAll();
+}
+
+function repayMoney() {
+  if (state.loan <= 0) return;
+  const amt = Math.min(5000, state.loan, state.cash);
+  if (amt <= 0) return showToast('可用金币不足以还款！');
+  state.loan -= amt;
+  state.cash -= amt;
+  addLog(`🧾 偿还地精金库贷款 -${amt.toFixed(0)} G（剩余负债 ${state.loan.toFixed(0)} G）`);
+  renderAll();
+}
+
+function setQuickMargin(ratio) {
+  const val = Math.max(50, Math.floor(state.cash * ratio * 0.98));
+  document.getElementById('inputMargin').value = val;
+  updateTradePreview();
+}
+
+function updateTradePreview() {
+  const margin = parseFloat(document.getElementById('inputMargin').value) || 0;
+  const lev = parseInt(document.getElementById('inputLeverage').value, 10) || 1;
+  const notional = margin * lev;
+  const fee = notional * 0.0005;
+  const liq = 90 / lev;
+  document.getElementById('uiLeverageVal').textContent = `${lev}×`;
+  document.getElementById('uiNotional').textContent = `${notional.toLocaleString('en-US', {maximumFractionDigits:0})} G`;
+  document.getElementById('uiFee').textContent = `${fee.toFixed(2)} G`;
+  document.getElementById('uiLiqBuffer').textContent = `${liq.toFixed(2)}%`;
+}
+
+function selectStock(code) {
+  state.selected = code;
+  document.getElementById('stockSelect').value = code;
+  renderAll();
+}
+
+function setSpeed(ms) {
+  tickInterval = ms;
+  if (timerId) clearInterval(timerId);
+  timerId = null;
+  document.getElementById('btnSpeedPause').classList.toggle('active', ms === 0);
+  document.getElementById('btnSpeedNormal').classList.toggle('active', ms === 1500);
+  document.getElementById('btnSpeedFast').classList.toggle('active', ms === 500);
+  if (ms > 0) timerId = setInterval(stepTick, ms);
+}
+
+function toggleColorMode() {
+  cnColorMode = !cnColorMode;
+  document.body.classList.toggle('cn-color', cnColorMode);
+  document.getElementById('btnColorMode').textContent = cnColorMode ? '🎨 红涨绿跌 (A股习惯)' : '🎨 绿涨红跌 (FX原版)';
+  drawKLine();
+}
+
+function setNews(tag, text, cls) {
+  const elTag = document.getElementById('uiNewsTag');
+  elTag.textContent = tag;
+  elTag.className = 'news-tag ' + (cls || '');
+  document.getElementById('uiNewsText').textContent = text;
+}
+
+function addLog(msg) {
+  const timeStr = `D${state.day}·T${state.tickCount}`;
+  state.logs.unshift(`[${timeStr}] ${msg}`);
+  if (state.logs.length > 40) state.logs.pop();
+}
+
+function drawKLine() {
+  const canvas = document.getElementById('klineCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0) return;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const w = rect.width;
+  const h = rect.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const st = state.stocks[state.selected];
+  const candles = st.candles;
+  if (!candles.length) return;
+
+  const padRight = 58;
+  const padTop = 16;
+  const padBottom = 14;
+  const plotW = w - padRight - 8;
+  const plotH = h - padTop - padBottom;
+
+  let minP = Infinity, maxP = -Infinity;
+  candles.forEach(c => {
+    if (c.low < minP) minP = c.low;
+    if (c.high > maxP) maxP = c.high;
+  });
+  const span = Math.max(0.4, maxP - minP);
+  minP = Math.max(0.1, minP - span * 0.08);
+  maxP = maxP + span * 0.08;
+
+  const yOf = p => padTop + (1 - (p - minP) / (maxP - minP)) * plotH;
+
+  // Grid lines & right price labels
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillStyle = '#93a8b0';
+  ctx.font = '11px monospace';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const val = maxP - (i / 4) * (maxP - minP);
+    const y = padTop + (i / 4) * plotH;
+    ctx.beginPath();
+    ctx.moveTo(4, y);
+    ctx.lineTo(plotW, y);
+    ctx.stroke();
+    ctx.fillText(val.toFixed(2), plotW + 6, y + 4);
+  }
+
+  const upColor = cnColorMode ? '#ef5da8'.replace('#ef5da8','#f0656f') : '#5bd19b';
+  const downColor = cnColorMode ? '#4cc38a' : '#f28493';
+
+  const stepX = plotW / candles.length;
+  const bodyW = Math.max(3, Math.min(10, stepX * 0.64));
+
+  candles.forEach((c, idx) => {
+    const cx = 6 + idx * stepX + stepX * 0.5;
+    const isUp = c.close >= c.open;
+    const col = isUp ? upColor : downColor;
+
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx, yOf(c.high));
+    ctx.lineTo(cx, yOf(c.low));
+    ctx.stroke();
+
+    const yTop = yOf(Math.max(c.open, c.close));
+    const yBot = yOf(Math.min(c.open, c.close));
+    const bh = Math.max(2, yBot - yTop);
+    ctx.fillRect(cx - bodyW / 2, yTop, bodyW, bh);
+
+    if (c.event) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(cx, yOf(c.high) - 6, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  // Dashed latest price line (exact FX 简单! look)
+  const curY = yOf(st.price);
+  ctx.save();
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.beginPath();
+  ctx.moveTo(4, curY);
+  ctx.lineTo(plotW, curY);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function renderAll() {
+  let totalMargin = 0, totalUnrealized = 0;
+  state.positions.forEach(p => {
+    totalMargin += p.margin;
+    totalUnrealized += getPosPnL(p);
+  });
+  const equity = state.cash + totalMargin + totalUnrealized - state.loan;
+
+  document.getElementById('uiTotalEquity').textContent = `${equity.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})} G`;
+  document.getElementById('uiCash').textContent = `${state.cash.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})} G`;
+  document.getElementById('uiDayCounter').textContent = `第 ${state.day} 天 · 负债 ${state.loan.toLocaleString()} G`;
+  const unEl = document.getElementById('uiUnrealized');
+  unEl.textContent = `持仓浮盈: ${totalUnrealized >= 0 ? '+' : ''}${totalUnrealized.toFixed(2)} G`;
+  unEl.className = 'sub ' + (totalUnrealized >= 0 ? 'up-txt' : 'down-txt');
+  document.getElementById('uiLoanBadge').textContent = `当前借款: ${state.loan.toLocaleString()} G`;
+
+  // Selected quote
+  const st = state.stocks[state.selected];
+  const chgPct = ((st.price - st.prevClose) / st.prevClose) * 100;
+  const lastC = st.candles[st.candles.length - 1];
+  const ampPct = lastC ? ((lastC.high - lastC.low) / lastC.open) * 100 : 0;
+
+  document.getElementById('uiStockCode').textContent = `${st.code} / GOLD`;
+  document.getElementById('uiStockSector').textContent = st.sector;
+  document.getElementById('uiStockName').textContent = `${st.name} · 代表装备《${st.equipName}》`;
+  document.getElementById('uiStockPrice').textContent = st.price.toFixed(2);
+  const chgEl = document.getElementById('uiStockChange');
+  chgEl.textContent = `${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%`;
+  chgEl.className = 'chg ' + (chgPct >= 0 ? 'up-txt' : 'down-txt');
+  document.getElementById('uiCandleAmplitude').textContent = `本根振幅: ${ampPct.toFixed(2)}%`;
+
+  const statusEl = document.getElementById('uiStockStatus');
+  if (st.haltTicks > 0) {
+    statusEl.style.display = 'inline-block';
+    statusEl.textContent = `🔒 停牌锁价 (${st.haltTicks})`;
+  } else if (st.volBoost > 0) {
+    statusEl.style.display = 'inline-block';
+    statusEl.textContent = `⚡ 振幅超载 (${st.volBoost})`;
+  } else {
+    statusEl.style.display = 'none';
+  }
+  document.getElementById('uiTraitHint').innerHTML = `<b>厂牌装备词条</b>：${st.trait}`;
+
+  // Mini ticker strip
+  document.getElementById('uiTickerStrip').innerHTML = COMPANIES.map(c => {
+    const s = state.stocks[c.code];
+    const d = ((s.price - s.initPrice) / s.initPrice) * 100;
+    return `<div class="mini-tick ${state.selected === c.code ? 'selected' : ''}" onclick="selectStock('${c.code}')">
+      <div class="code"><span>${c.code}</span><span class="${d >= 0 ? 'up-txt' : 'down-txt'}">${s.price.toFixed(1)}</span></div>
+      <div class="nm">${c.name}</div>
+    </div>`;
+  }).join('');
+
+  // Positions
+  document.getElementById('uiPosCount').textContent = state.positions.length;
+  const posContainer = document.getElementById('uiPosList');
+  if (!state.positions.length) {
+    posContainer.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:12.5px;padding:12px 0;">暂无持仓，结合右上方 Boss 动向或风声开单吧</div>`;
+  } else {
+    posContainer.innerHTML = state.positions.map(p => {
+      const pnl = getPosPnL(p);
+      const roe = (pnl / p.margin) * 100;
+      const cur = state.stocks[p.code].price;
+      return `<div class="pos-item">
+        <div>
+          <div><span class="badge ${p.dir === 'LONG' ? 'up' : 'down'}">${p.dir === 'LONG' ? '做多' : '做空'} ${p.leverage}×</span> <b>${p.code}·${p.name}</b></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">开仓 ${p.entry.toFixed(2)} → 现价 ${cur.toFixed(2)} | 保证金 ${p.margin.toFixed(0)}G</div>
+        </div>
+        <div style="text-align:right;display:flex;align-items:center;gap:10px;">
+          <div>
+            <div class="${pnl >= 0 ? 'up-txt' : 'down-txt'}" style="font-weight:800;">${pnl >= 0 ? '+' : ''}${pnl.toFixed(1)} G</div>
+            <div class="${pnl >= 0 ? 'up-txt' : 'down-txt'}" style="font-size:11px;">${roe >= 0 ? '+' : ''}${roe.toFixed(1)}%</div>
+          </div>
+          <button class="close-btn" onclick="closePosition(${p.id})">平仓</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Equipment & Hero Combat Power
+  const slotLabels = { weapon: '⚔️ 主手武器槽', armor: '🛡️ 护甲战靴槽', relic: '💍 魔导饰品槽' };
+  document.getElementById('uiEquipSlots').innerHTML = ['weapon', 'armor', 'relic'].map(slot => {
+    const eq = state.equips[slot];
+    if (!eq) {
+      return `<div class="slot-box"><div style="color:var(--muted);font-weight:700;">${slotLabels[slot]}</div><div style="color:var(--muted);font-size:11px;">空置（选中对应企业购入）</div></div>`;
+    }
+    const res = calcEquipPower(eq);
+    return `<div class="slot-box filled">
+      <div>
+        <div style="font-size:10.5px;color:var(--accent);font-weight:800;">${slotLabels[slot]} · ${eq.code}</div>
+        <div style="font-weight:800;margin-top:1px;">${eq.equipName}</div>
+      </div>
+      <div>
+        <div style="font-weight:900;color:#b45309;font-size:14px;">战力 +${res.total}</div>
+        <div style="font-size:10px;color:var(--muted);">${res.detail}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const dynCost = Math.max(60, Math.round(st.baseCost * (st.price / st.initPrice)));
+  const slotMapCn = { weapon: '主手武器', armor: '护甲战靴', relic: '魔导饰品' };
+  document.getElementById('uiShopPreview').innerHTML = `当前选中 <b>${st.name}</b> 直营店：《<b>${st.equipName}</b>》(${slotMapCn[st.slot]} | 基础战力 ${st.basePower}) · 现价 <b>${dynCost} G</b>`;
+
+  const pwrObj = getHeroCombatPower();
+  document.getElementById('uiCombatPower').textContent = pwrObj.total;
+  document.getElementById('uiPowerDetail').textContent = `基础 ${pwrObj.base} + 厂牌市值加成 ${pwrObj.equip}`;
+
+  // Boss Card
+  const boss = BOSSES[state.bossIdx % BOSSES.length];
+  document.getElementById('uiBossStage').textContent = boss.stage;
+  document.getElementById('uiBossReq').textContent = `斩杀需 ${boss.slayReq} 战力 | 放水需 ${boss.milkReq}`;
+  document.getElementById('uiBossName').textContent = boss.name;
+  document.getElementById('uiBossDesc').innerHTML = boss.desc;
+
+  // Leaderboard (Hero + 7 NPCs)
+  const board = NPCS.map(n => {
+    const f1 = state.stocks[n.fav];
+    const f2 = state.stocks[n.sub];
+    const r1 = n.dir === 1 ? (f1.price / f1.initPrice) : (2 - f1.price / f1.initPrice);
+    const r2 = f2.price / f2.initPrice;
+    const npcPower = Math.max(60, Math.round(n.basePower * (0.65 * Math.max(0.25, r1) + 0.35 * r2)));
+    return { name: n.name, power: npcPower, desc: n.desc, isMe: false };
+  });
+  board.push({ name: '🌟 你（操盘勇者）', power: pwrObj.total, desc: `净值 ${Math.round(equity)}G`, isMe: true });
+  board.sort((a, b) => b.power - a.power);
+
+  const myIdx = board.findIndex(x => x.isMe);
+  document.getElementById('uiRank').textContent = `#${myIdx + 1} / ${board.length}`;
+  document.getElementById('uiRankGap').textContent = myIdx === 0
+    ? '👑 已登顶王国战力榜首！'
+    : `距上一名【${board[myIdx - 1].name}】差 ${board[myIdx - 1].power - pwrObj.total} 战力`;
+
+  document.getElementById('uiLeaderboard').innerHTML = board.map((r, i) => `
+    <div class="rank-row ${r.isMe ? 'me' : ''}">
+      <div><b>#${i + 1} ${r.name}</b> <span style="font-size:11px;color:var(--muted);margin-left:4px;">${r.desc}</span></div>
+      <div style="font-weight:800;font-variant-numeric:tabular-nums;">⚔️ ${r.power}</div>
+    </div>
+  `).join('');
+
+  // Logs
+  document.getElementById('uiLogs').innerHTML = state.logs.map(l => `<div style="padding:3px 0;border-bottom:1px dashed var(--border);">${l}</div>`).join('');
+
+  drawKLine();
+  updateTradePreview();
+}
+
+function resetGame() {
+  initState();
+  populateSelectors();
+  renderAll();
+}
+
+window.addEventListener('resize', drawKLine);
+initState();
+populateSelectors();
+renderAll();
+setSpeed(1500);
+</script>
+</body>
+</html>

@@ -177,6 +177,34 @@ export class SoundEngine {
         this.tone(293, 246, 0.18, 'triangle', 0.12, 0.16);
         this.tone(246, 174, 0.34, 'sawtooth', 0.11, 0.34);
         break;
+      case 'BELL_RING':
+        this.tone(1046.5, 1046.5, 0.32, 'sine', 0.16, 0);
+        this.tone(1567.98, 1560, 0.26, 'triangle', 0.1, 0.02);
+        this.tone(2093, 2085, 0.22, 'sine', 0.08, 0.14);
+        break;
+      case 'CIRCUIT_BREAKER':
+        this.tone(880, 110, 0.42, 'sawtooth', 0.16, 0);
+        this.tone(440, 82, 0.48, 'sine', 0.18, 0.05);
+        this.tone(1174.66, 1174.66, 0.16, 'square', 0.09, 0.12);
+        break;
+      case 'BUBBLE_OVERDRIVE':
+        this.tone(440, 880, 0.14, 'triangle', 0.13, 0);
+        this.tone(660, 1320, 0.18, 'sine', 0.14, 0.09);
+        this.tone(880, 1760, 0.22, 'sine', 0.14, 0.18);
+        break;
+      case 'BUBBLE_BURST':
+        this.tone(920, 140, 0.28, 'sawtooth', 0.16, 0);
+        this.tone(540, 95, 0.32, 'square', 0.12, 0.07);
+        break;
+      case 'PAGER_BEEP':
+        if (this.throttle('PAGER', 180)) return;
+        this.tone(1320, 1320, 0.055, 'square', 0.07, 0);
+        this.tone(1568, 1568, 0.065, 'square', 0.07, 0.08);
+        break;
+      case 'VOICE_BLIP':
+        if (this.throttle('VOICE', 70)) return;
+        this.tone(420 + inten * 180, 480 + inten * 200, 0.05, 'triangle', 0.08, 0);
+        break;
     }
   }
 }

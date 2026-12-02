@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { StageTheme, WeaponKind } from '../core/types';
+import { PortraitId, StageTheme, WeaponKind } from '../core/types';
 
 /**
  * 程序化生成《咩咩启示录》式粗黑描边卡通手绘纸片贴图（支持全部 8 把招牌武器 + 双幕怪物/Boss + 功德箱/秘银岩柱）
@@ -483,6 +483,32 @@ export class CartoonSpriteFactory {
         ctx.beginPath();
         ctx.arc(180, 52, 9, 0, Math.PI * 2);
         ctx.fill();
+      } else if (kind === 'KATANA') {
+        // 草根传家打刀 / 弑神人民太刀
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(10, 53, 44, 14);
+        ctx.strokeRect(10, 53, 44, 14);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(56, 60, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isGold ? '#fde047' : '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(64, 52);
+        ctx.quadraticCurveTo(155, 42, 234, 28);
+        ctx.quadraticCurveTo(216, 62, 64, 68);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (isGold) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(72, 56);
+          ctx.quadraticCurveTo(152, 49, 220, 36);
+          ctx.stroke();
+        }
       } else {
         // 地精火枪
         ctx.fillStyle = isGold ? '#facc15' : '#475569';
@@ -866,21 +892,25 @@ export class CartoonSpriteFactory {
   }
 
   /**
-   * 为猫头鹰酒馆生成手绘粗黑描边 NPC 立绘（灯塔手记式左侧氛围立绘）
+   * 为序章、五大盟友、龙虎榜宿敌与残血求饶老板生成手绘粗黑描边半身立绘
    */
-  public getNpcPortraitDataUrl(npc: 'CLARA' | 'NORA'): string {
+  public getNpcPortraitDataUrl(npc: PortraitId): string {
     const tex = this.makeTex(`npc_portrait_${npc}`, 200, 220, (ctx) => {
-      // 暖色酒馆壁炉光晕背底
-      const bg = ctx.createRadialGradient(100, 96, 12, 100, 110, 108);
-      if (npc === 'CLARA') {
-        bg.addColorStop(0, 'rgba(56, 189, 248, 0.32)');
-        bg.addColorStop(0.65, 'rgba(30, 41, 59, 0.85)');
-        bg.addColorStop(1, '#0f172a');
-      } else {
-        bg.addColorStop(0, 'rgba(251, 146, 60, 0.38)');
-        bg.addColorStop(0.65, 'rgba(41, 28, 22, 0.88)');
-        bg.addColorStop(1, '#140f0c');
-      }
+      const bg = ctx.createRadialGradient(100, 96, 12, 100, 112, 110);
+      const glowMap: Record<PortraitId, [string, string]> = {
+        CLARA: ['rgba(56, 189, 248, 0.36)', '#0f172a'],
+        NORA: ['rgba(251, 146, 60, 0.4)', '#140f0c'],
+        OLD_MO: ['rgba(148, 163, 184, 0.35)', '#0b1120'],
+        LILITH: ['rgba(236, 72, 153, 0.36)', '#160d1f'],
+        SHADOW: ['rgba(168, 85, 247, 0.38)', '#0d0917'],
+        ARTHUR: ['rgba(250, 204, 21, 0.45)', '#1c1608'],
+        BOSS_PLEAD: ['rgba(239, 68, 68, 0.38)', '#1a0c0e'],
+        CHAIRMAN: ['rgba(244, 63, 94, 0.44)', '#0c0a14'],
+        RIVAL: ['rgba(249, 115, 22, 0.38)', '#171018']
+      };
+      const [c0, c1] = glowMap[npc] ?? glowMap.CLARA;
+      bg.addColorStop(0, c0);
+      bg.addColorStop(1, c1);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, 200, 220);
 
@@ -888,7 +918,6 @@ export class CartoonSpriteFactory {
       ctx.lineWidth = 6;
 
       if (npc === 'CLARA') {
-        // 风衣肩部
         ctx.fillStyle = '#334155';
         ctx.beginPath();
         ctx.moveTo(32, 220);
@@ -897,7 +926,6 @@ export class CartoonSpriteFactory {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // 暖黄记者领巾
         ctx.fillStyle = '#facc15';
         ctx.beginPath();
         ctx.moveTo(76, 138);
@@ -906,13 +934,11 @@ export class CartoonSpriteFactory {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // 脸部
         ctx.fillStyle = '#fde68a';
         ctx.beginPath();
         ctx.arc(100, 92, 38, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // 棕色短发与报社贝雷帽
         ctx.fillStyle = '#7c2d12';
         ctx.beginPath();
         ctx.arc(100, 82, 40, Math.PI * 0.95, Math.PI * 2.05);
@@ -923,11 +949,9 @@ export class CartoonSpriteFactory {
         ctx.ellipse(98, 56, 46, 18, -0.14, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // PRESS 小白纸条
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(114, 42, 24, 14);
         ctx.strokeRect(114, 42, 24, 14);
-        // 灵动双眼 + 放大镜
         ctx.fillStyle = '#0f172a';
         ctx.beginPath();
         ctx.arc(87, 94, 5, 0, Math.PI * 2);
@@ -938,13 +962,7 @@ export class CartoonSpriteFactory {
         ctx.beginPath();
         ctx.arc(148, 152, 18, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = '#d97706';
-        ctx.beginPath();
-        ctx.moveTo(160, 166);
-        ctx.lineTo(176, 188);
-        ctx.stroke();
-      } else {
-        // 诺拉：皮质铁匠围裙
+      } else if (npc === 'NORA') {
         ctx.fillStyle = '#78350f';
         ctx.beginPath();
         ctx.moveTo(30, 220);
@@ -956,13 +974,11 @@ export class CartoonSpriteFactory {
         ctx.fillStyle = '#451a03';
         ctx.fillRect(68, 148, 64, 72);
         ctx.strokeRect(68, 148, 64, 72);
-        // 脸部
         ctx.fillStyle = '#fed7aa';
         ctx.beginPath();
         ctx.arc(100, 92, 38, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // 橘红发辫与护目镜
         ctx.fillStyle = '#ea580c';
         ctx.beginPath();
         ctx.arc(100, 82, 41, Math.PI * 0.9, Math.PI * 2.1);
@@ -974,19 +990,220 @@ export class CartoonSpriteFactory {
         ctx.arc(116, 62, 13, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // 双眼与自信笑脸
         ctx.fillStyle = '#0f172a';
         ctx.beginPath();
         ctx.arc(87, 96, 5, 0, Math.PI * 2);
         ctx.arc(113, 96, 5, 0, Math.PI * 2);
         ctx.fill();
-        // 手握小铁锤
         ctx.fillStyle = '#94a3b8';
         ctx.fillRect(138, 138, 36, 20);
         ctx.strokeRect(138, 138, 36, 20);
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(152, 158, 10, 44);
-        ctx.strokeRect(152, 158, 10, 44);
+      } else if (npc === 'OLD_MO') {
+        // 断剑老莫：沧桑斗笠 + 独臂披风 + 刀疤眼神 + 背后断剑
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(28, 220);
+        ctx.quadraticCurveTo(42, 136, 100, 132);
+        ctx.quadraticCurveTo(158, 136, 172, 220);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(66, 138, 68, 18);
+        ctx.strokeRect(66, 138, 68, 18);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(100, 92, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 斗笠
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(26, 68);
+        ctx.lineTo(100, 26);
+        ctx.lineTo(174, 68);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 独眼与刀疤
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(114, 92, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(78, 78);
+        ctx.lineTo(92, 106);
+        ctx.stroke();
+      } else if (npc === 'LILITH') {
+        // 放贷娘莉莉丝：紫金晚礼服 + 尖耳地精千金 + 金丝单片眼镜
+        ctx.fillStyle = '#581c87';
+        ctx.beginPath();
+        ctx.moveTo(34, 220);
+        ctx.quadraticCurveTo(48, 140, 100, 136);
+        ctx.quadraticCurveTo(152, 140, 166, 220);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 尖耳
+        ctx.fillStyle = '#86efac';
+        ctx.beginPath();
+        ctx.moveTo(64, 88);
+        ctx.lineTo(28, 72);
+        ctx.lineTo(64, 104);
+        ctx.closePath();
+        ctx.moveTo(136, 88);
+        ctx.lineTo(172, 72);
+        ctx.lineTo(136, 104);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(100, 92, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 皇冠礼帽
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(72, 58);
+        ctx.lineTo(82, 34);
+        ctx.lineTo(100, 48);
+        ctx.lineTo(118, 34);
+        ctx.lineTo(128, 58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 单片金丝眼镜
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(115, 92, 13, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.beginPath();
+        ctx.arc(86, 92, 5, 0, Math.PI * 2);
+        ctx.arc(115, 92, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (npc === 'SHADOW') {
+        // 暗巷刺客·影：深紫兜帽 + 黑面罩 + 发光紫瞳 + 双匕
+        ctx.fillStyle = '#2e1065';
+        ctx.beginPath();
+        ctx.moveTo(26, 220);
+        ctx.lineTo(54, 42);
+        ctx.lineTo(100, 22);
+        ctx.lineTo(146, 42);
+        ctx.lineTo(174, 220);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath();
+        ctx.arc(100, 94, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#e879f9';
+        ctx.beginPath();
+        ctx.arc(86, 88, 6.5, 0, Math.PI * 2);
+        ctx.arc(114, 88, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (npc === 'ARTHUR') {
+        // 黄金圣骑·亚瑟：金闪闪铠甲 + 圣光冠冕 + 虚伪大白牙笑脸
+        ctx.fillStyle = '#eab308';
+        ctx.beginPath();
+        ctx.moveTo(24, 220);
+        ctx.quadraticCurveTo(40, 132, 100, 128);
+        ctx.quadraticCurveTo(160, 132, 176, 220);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(100, 88, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(60, 62);
+        ctx.lineTo(72, 24);
+        ctx.lineTo(100, 44);
+        ctx.lineTo(128, 24);
+        ctx.lineTo(140, 62);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(86, 86, 5, 0, Math.PI * 2);
+        ctx.arc(114, 86, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(84, 102, 32, 10);
+        ctx.strokeRect(84, 102, 32, 10);
+      } else if (npc === 'CHAIRMAN') {
+        // 魔王董事长玛门：黑金西装 + 恶魔双角 + 猩红领带
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(26, 220);
+        ctx.lineTo(44, 132);
+        ctx.lineTo(156, 132);
+        ctx.lineTo(174, 220);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(92, 134);
+        ctx.lineTo(108, 134);
+        ctx.lineTo(100, 206);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(100, 90, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(68, 64);
+        ctx.lineTo(46, 18);
+        ctx.lineTo(86, 54);
+        ctx.closePath();
+        ctx.moveTo(132, 64);
+        ctx.lineTo(154, 18);
+        ctx.lineTo(114, 54);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(74, 80, 52, 13);
+      } else {
+        // BOSS_PLEAD / RIVAL：鼻青脸肿举着钱袋求饶的黑心老板（或嚣张宿敌）
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.moveTo(30, 220);
+        ctx.quadraticCurveTo(44, 138, 100, 134);
+        ctx.quadraticCurveTo(156, 138, 170, 220);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fca5a5';
+        ctx.beginPath();
+        ctx.arc(100, 92, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 创可贴 + 飙泪求饶
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(108, 64, 24, 10);
+        ctx.strokeRect(108, 64, 24, 10);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(76, 94, 8, 22);
+        ctx.fillRect(116, 94, 8, 22);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(152, 168, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
     });
     return (tex.image as HTMLCanvasElement).toDataURL('image/png');
